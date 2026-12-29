@@ -727,6 +727,8 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
       <div class="nav-item" data-page="recibos" onclick="showPage('recibos')" title="Recibos"><span class="ico"><i class="ti ti-receipt"></i></span><span class="nav-text">Recibos</span></div>
       <div class="nav-item" data-page="gestao" onclick="showPage('gestao')" title="Gestão Financeira"><span class="ico"><i class="ti ti-chart-infographic"></i></span><span class="nav-text">Gestão Financeira</span></div>
       <div class="nav-item" data-page="relatorios" onclick="showPage('relatorios')" title="Relatórios"><span class="ico"><i class="ti ti-report-analytics"></i></span><span class="nav-text">Relatórios</span></div>
+      <div class="nav-label">Pessoal</div>
+      <div class="nav-item" data-page="metas" onclick="showPage('metas')" title="Metas e Hábitos"><span class="ico"><i class="ti ti-target-arrow"></i></span><span class="nav-text">Metas e Hábitos</span></div>
     </div>
 
     <div class="sidebar-footer">
@@ -1405,6 +1407,21 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
           </div>
           <div id="ctr-lista" style="padding:12px 16px"></div>
         </div>
+      </div>
+
+      <div class="page" id="page-metas">
+        <div class="card hud" style="margin-bottom:16px"><div class="card-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px">
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm" id="mh-aba-habitos" onclick="mhAba('habitos')">🔁 Hábitos</button>
+            <button class="btn btn-sm" id="mh-aba-metas" onclick="mhAba('metas')">🎯 Metas</button>
+          </div>
+          <select class="form-control" id="mh-escopo" onchange="mhFiltro(this.value)" style="width:auto;padding:6px 10px">
+            <option value="todos">Pessoal + Profissional</option><option value="pessoal">Só pessoal</option><option value="profissional">Só profissional</option>
+          </select>
+          <div style="flex:1"></div>
+          <button class="btn btn-primary btn-sm" onclick="mhNovo()">+ Novo</button>
+        </div></div>
+        <div id="mh-corpo"></div>
       </div>
 
       <div class="page" id="page-propostas">
@@ -2256,6 +2273,28 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-mh">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header"><span class="modal-title" id="mh-modal-titulo">Novo</span><button class="modal-close" onclick="closeModal('modal-mh')">×</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label" id="mh-f-nome-lbl">Nome</label><input class="form-control" id="mh-f-nome" maxlength="120"></div>
+      <div class="form-group"><label class="form-label">Tipo</label>
+        <select class="form-control" id="mh-f-escopo"><option value="pessoal">Pessoal</option><option value="profissional">Profissional</option></select></div>
+      <div id="mh-f-meta-campos">
+        <div class="form-group"><label class="form-label">Prazo (opcional)</label><input class="form-control" type="date" id="mh-f-prazo"></div>
+        <div style="display:flex;gap:8px">
+          <div class="form-group" style="flex:1"><label class="form-label">Valor alvo (opcional)</label><input class="form-control" type="number" step="any" id="mh-f-alvo" placeholder="ex.: 10"></div>
+          <div class="form-group" style="flex:1"><label class="form-label">Unidade</label><input class="form-control" id="mh-f-un" placeholder="ex.: kg, clientes, R$"></div>
+        </div>
+      </div>
+      <div id="mh-f-erro" style="color:var(--red);font-size:12px;display:none"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-mh')">Cancelar</button>
+      <button class="btn btn-primary" id="mh-f-salvar" onclick="mhSalvar()">Salvar</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-tempo">
   <div class="modal" style="max-width:420px">
     <div class="modal-header"><span class="modal-title">⏱️ Quanto tempo levou?</span><button class="modal-close" onclick="tempoPular()">×</button></div>
@@ -2372,8 +2411,10 @@ function aplicarIconeTema() {
 /* ══════════════════════════════════════════════════════
    DB LAYER — localStorage first, Supabase sync in background
    ══════════════════════════════════════════════════════ */
-const SUPA_URL = localStorage.getItem('growth_supa_url') || '';
-const SUPA_KEY = localStorage.getItem('growth_supa_key') || '';
+const SUPA_URL = (localStorage.getItem('growth_supa_url') || 'https://ndvwecskpmgtvradrrao.supabase.co').trim().replace(/\/+$/,'').replace(/\/(rest|auth)\/v1.*$/,'');
+function _chaveSegura(k){ k=(k||'').replace(/[\s"'`]/g,''); if(/^sb_secret_/.test(k)) return ''; if(/^eyJ/.test(k)){ try{ const pl=JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); if(pl.role==='service_role') return ''; }catch(e){} } return k; }
+let SUPA_KEY_REJEITADA = false;
+const SUPA_KEY = (function(){ const raw = localStorage.getItem('growth_supa_key') || ''; const ok = _chaveSegura(raw); if(raw && !ok){ SUPA_KEY_REJEITADA = true; try{ localStorage.removeItem('growth_supa_key'); }catch(e){} } return ok; })();
 const SUPA_USER = 'default';
 
 const DB = {
@@ -2416,8 +2457,10 @@ const DB = {
       const r = await fetch(`${SUPA_URL}/rest/v1/thothe_data?user_id=eq.${SUPA_USER}&chave=like.growth_*&select=chave,valor`, {
         headers: { 'apikey': SUPA_KEY, 'Authorization': `Bearer ${token}` }
       });
-      if (!r.ok) return false;
+      DB._ultimoPull = { status: r.status, chaves: {} };
+      if (!r.ok) { DB._ultimoPull.erro = await r.text().catch(()=>''); return false; }
       const rows = await r.json();
+      rows.forEach(x => { DB._ultimoPull.chaves[x.chave.replace(/^growth_/, '')] = Array.isArray(x.valor) ? x.valor.length : 'obj'; });
       // Não deixa um pull (iniciado antes) desfazer algo que o usuário acabou de alterar/excluir aqui
       if (DB._pendentes > 0) return rows.length;
       rows.forEach(row => {
@@ -2431,7 +2474,7 @@ const DB = {
         localStorage.setItem('gw_' + localKey, JSON.stringify(row.valor));
       });
       return rows.length;
-    } catch (e) { return false; }
+    } catch (e) { DB._ultimoPull = { status: 'sem resposta', erro: e.message, chaves: {} }; return false; }
   },
 
   pushAll: async () => {
@@ -2484,15 +2527,17 @@ function migrarObrigFechamentoRecorrente() {
 }
 
 // A parte pessoal saiu do sistema. Tarefas antigas do tipo "pessoal" não são apagadas: vão para um arquivo oculto.
+// A parte pessoal VOLTOU (decisão de 29/12/2026): devolve à Agenda o que tinha sido arquivado, uma única vez.
 function arquivarPessoal() {
   const cfg = getConfig();
-  if (cfg.semPessoalV1) return;
-  const todas = DB.get('tarefas'), pess = todas.filter(t => t.tipo === 'pessoal');
-  if (pess.length) {
-    DB.set('tarefasPessoaisArquivo', DB.get('tarefasPessoaisArquivo').concat(pess));
-    DB.set('tarefas', todas.filter(t => t.tipo !== 'pessoal'));
+  if (cfg.pessoalVoltouV1) return;
+  const arq = DB.get('tarefasPessoaisArquivo');
+  if (arq.length) {
+    const ids = new Set(DB.get('tarefas').map(t => t.id));
+    DB.set('tarefas', DB.get('tarefas').concat(arq.filter(t => !ids.has(t.id))));
+    DB.set('tarefasPessoaisArquivo', []);
   }
-  setConfig({ ...getConfig(), semPessoalV1: true });
+  setConfig({ ...getConfig(), semPessoalV1: true, pessoalVoltouV1: true });
 }
 
 function limparTarefasAcordar() {
@@ -2551,6 +2596,8 @@ async function authLogin() {
   const btn = document.getElementById('auth-login-btn');
   errEl.style.display = 'none';
   if (!email || !password) { errEl.textContent = 'Preencha e-mail e senha.'; errEl.style.display = ''; return; }
+  if (!SUPA_KEY && SUPA_KEY_REJEITADA) { errEl.innerHTML = '⚠️ A chave salva era a <b>secret</b> (proibida no navegador) e foi <b>apagada</b>. Clique em <b>⚙️ Trocar o endereço/chave da nuvem</b> e cole a chave que começa com <b>sb_publishable_</b>.'; errEl.style.display = ''; return; }
+  if (!SUPA_KEY) { errEl.innerHTML = 'Este navegador ainda não tem a <b>chave da nuvem</b> salva (ela fica só no navegador e some quando os dados são limpos). Clique em <b>⚙️ Trocar o endereço/chave da nuvem</b> aqui embaixo e cole a chave <i>anon</i> (ou <i>publishable</i>) do Supabase: painel → Project Settings → API Keys.'; errEl.style.display = ''; return; }
   btn.textContent = 'Entrando...'; btn.disabled = true;
   try {
     const r = await fetch(`${SUPA_URL}/auth/v1/token?grant_type=password`, {
@@ -2569,7 +2616,7 @@ async function authLogin() {
   } catch (e) {
     errEl.textContent = !navigator.onLine
       ? 'Este aparelho está sem internet. Verifique a conexão.'
-      : 'Não foi possível falar com o servidor da nuvem (Supabase). A internet está funcionando, então o servidor pode estar pausado ou fora do ar — confira o projeto no painel do Supabase. Enquanto isso, você pode abrir o sistema sem conexão.';
+      : 'Não foi possível falar com o servidor da nuvem. Detalhe técnico: ' + (e && e.message ? e.message : e) + ' | Endereço usado: ' + SUPA_URL + ' | Chave começa com: ' + (SUPA_KEY ? SUPA_KEY.slice(0, 15) : '(vazia)') + '. Se o endereço ou a chave estiverem errados, use ⚙️ Trocar o endereço/chave da nuvem.';
     errEl.style.display = ''; btn.textContent = 'Entrar'; btn.disabled = false;
     const ob = document.getElementById('auth-offline-box'); if (ob) ob.style.display = '';
   }
@@ -2596,12 +2643,14 @@ function showAuthGate() {
 async function configurarSupabase() {
   const url = prompt('Project URL do Supabase (mesma do sistema principal):', SUPA_URL || 'https://ndvwecskpmgtvradrrao.supabase.co');
   if (url === null) return;
-  const key = prompt('anon key do Supabase:', SUPA_KEY || '');
+  const key = prompt('Chave anon (ou publishable) do Supabase — painel do Supabase → Project Settings → API Keys:', SUPA_KEY || '');
   if (key === null) return;
+  if (/^sb_secret_/.test(key.trim()) || !_chaveSegura(key)) { alert('Essa chave é a SECRET/service_role e não pode ser usada no navegador. Use a chave que começa com sb_publishable_ (ou a anon, que começa com eyJ).'); return; }
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/i.test(url.trim())) { alert('O endereço deve ser parecido com https://ndvwecskpmgtvradrrao.supabase.co'); return; }
   // Só marca para subir os dados deste aparelho se ele JÁ estava ligado a outra nuvem. Se estava sem configuração (dados do navegador apagados), o local não é confiável: baixa da nuvem, sem sobrescrever.
   if (SUPA_URL && url.trim() !== SUPA_URL) { try { localStorage.setItem('gw_offline_dirty', '1'); } catch (e) {} }
   localStorage.setItem('growth_supa_url', url.trim());
-  localStorage.setItem('growth_supa_key', key.trim());
+  localStorage.setItem('growth_supa_key', _chaveSegura(key));
   location.reload();
 }
 
@@ -2609,8 +2658,11 @@ async function sincronizarAgora() {
   const badge = document.getElementById('sync-badge');
   if (!SUPA_URL || !SUPA_KEY) { configurarSupabase(); return; }
   badge.innerHTML = '<i class="ti ti-refresh"></i>'; badge.style.color = 'var(--amber)';
-  const ok = await DB.pushAll();
+  const sujoAntes = localStorage.getItem('gw_offline_dirty') === '1';
+  const ok = sujoAntes ? await DB.pushAll() : true;
   const n = await DB.pull();
+  const up = DB._ultimoPull || {};
+  alert('Diagnóstico da nuvem\n\nResposta do servidor: ' + up.status + (up.erro ? '\nErro: ' + String(up.erro).slice(0, 300) : '') + '\nDados encontrados na nuvem: ' + (Object.keys(up.chaves || {}).length ? Object.entries(up.chaves).map(([k, v]) => k + ' (' + v + ')').join(', ') : 'nenhum'));
   if (ok) {
     badge.innerHTML = '<i class="ti ti-cloud-check"></i> Online'; badge.style.color = 'var(--green)';
     toast('☁️ Sincronizado');
@@ -3272,6 +3324,7 @@ const PAGE_CONFIG = {
   propostas:   { title: 'Propostas', sub: 'abertura, cancelamento e regularização' },
   contratos:   { title: 'Contratos', sub: 'modelos com cláusulas selecionáveis' },
   recibos:     { title: 'Recibos', sub: 'emissão e histórico de recibos' },
+  metas:       { title: 'Metas e Hábitos', sub: 'pessoal e profissional, salvos na nuvem' },
 };
 
 function showPage(id) {
@@ -3290,7 +3343,7 @@ function showPage(id) {
     dashboard: () => renderDashboard(), clientes: () => { gerarCodigosClientes(true); renderClientes(); }, gestao: () => renderGestao(),
     fechamento: () => renderFechamento(), obrigacoes: () => renderObrigacoes(), agenda: () => { gerarOcorrenciasRecorrentesFuturas(); renderAgendaUnificada(); },
     financeiro: () => renderFinanceiro(), relatorios: () => renderRelatorioAtual(), propostas: () => renderPropostas(),
-    recibos: () => renderRecibos(), contratos: () => renderContratos(),
+    recibos: () => renderRecibos(), contratos: () => renderContratos(), metas: () => mhRender(),
   }[id];
   const aviso = document.getElementById('page-' + id).querySelector(':scope > .erro-tela'); if (aviso) aviso.remove();
   try { if (r) r(); } catch (e) {
@@ -3310,6 +3363,140 @@ function registrarErroTela(id, e) {
   pg.insertBefore(d, pg.firstChild);
 }
 window.addEventListener('error', (ev) => { try { const l = JSON.parse(localStorage.getItem('thothe_erros') || '[]'); l.push({ quando: new Date().toISOString(), tela: 'global', msg: ev.message, onde: (ev.filename || '').split('/').pop() + ':' + ev.lineno }); localStorage.setItem('thothe_erros', JSON.stringify(l.slice(-20))); } catch (x) {} });
+
+/* ══════════════════════════════════════════════════════
+   METAS E HÁBITOS — tabelas próprias no Supabase (thothe_metas, thothe_habitos, thothe_habitos_registros)
+   Sem exclusão: "remover" = arquivar (fica no histórico/auditoria).
+   ══════════════════════════════════════════════════════ */
+const MH = { aba: 'habitos', escopo: 'todos', metas: [], habitos: [], regs: [], carregado: false, erro: '', modo: 'habito' };
+function mhISO(d) { const z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+async function mhReq(path, opts) {
+  opts = opts || {};
+  const token = await authGetAccessToken();
+  if (!SUPA_URL || !SUPA_KEY || !token) throw new Error('Esta área precisa de login e internet. Saia do modo offline e entre com seu e-mail e senha.');
+  const r = await fetch(SUPA_URL + '/rest/v1/' + path, {
+    method: opts.method || 'GET',
+    headers: { apikey: SUPA_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Prefer: opts.prefer || 'return=representation' },
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) throw new Error((d && (d.message || d.hint)) || ('Erro ' + r.status));
+  return d;
+}
+async function mhCarregar() {
+  try {
+    const desde = new Date(); desde.setDate(desde.getDate() - 70);
+    const [metas, habitos, regs] = await Promise.all([
+      mhReq('thothe_metas?status=neq.arquivada&select=*&order=criado_em.desc'),
+      mhReq('thothe_habitos?ativo=eq.true&select=*&order=criado_em.asc'),
+      mhReq('thothe_habitos_registros?data=gte.' + mhISO(desde) + '&select=habito_id,data,feito')
+    ]);
+    MH.metas = metas || []; MH.habitos = habitos || []; MH.regs = regs || []; MH.erro = ''; MH.carregado = true;
+  } catch (e) { MH.erro = String(e.message || e); }
+}
+async function mhRender() {
+  const corpo = document.getElementById('mh-corpo'); if (!corpo) return;
+  document.getElementById('mh-aba-habitos').className = 'btn btn-sm ' + (MH.aba === 'habitos' ? 'btn-primary' : 'btn-ghost');
+  document.getElementById('mh-aba-metas').className = 'btn btn-sm ' + (MH.aba === 'metas' ? 'btn-primary' : 'btn-ghost');
+  document.getElementById('mh-escopo').value = MH.escopo;
+  if (!MH.carregado) { corpo.innerHTML = '<div class="card"><div class="card-body" style="color:var(--text3)">Carregando…</div></div>'; await mhCarregar(); }
+  if (MH.erro) { corpo.innerHTML = '<div class="card"><div class="card-body"><b>⚠️ Não foi possível carregar.</b><div style="font-size:12.5px;color:var(--text2);margin-top:6px">' + propEsc(MH.erro) + '</div><button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="MH.carregado=false;mhRender()">Tentar de novo</button></div></div>'; return; }
+  corpo.innerHTML = MH.aba === 'habitos' ? mhHtmlHabitos() : mhHtmlMetas();
+}
+function mhAba(a) { MH.aba = a; mhRender(); }
+function mhFiltro(v) { MH.escopo = v; mhRender(); }
+function mhBadge(e) { return '<span style="font-size:10px;padding:2px 8px;border-radius:99px;background:' + (e === 'pessoal' ? 'rgba(168,85,247,.18);color:#c084fc' : 'rgba(59,130,246,.18);color:#60a5fa') + '">' + (e === 'pessoal' ? 'Pessoal' : 'Profissional') + '</span>'; }
+function mhHtmlHabitos() {
+  const lista = MH.habitos.filter(h => MH.escopo === 'todos' || h.escopo === MH.escopo);
+  if (!lista.length) return '<div class="card"><div class="card-body" style="color:var(--text3)">Nenhum hábito ainda. Clique em <b>+ Novo</b> para criar.</div></div>';
+  const feitos = new Set(MH.regs.filter(r => r.feito).map(r => r.habito_id + '|' + r.data));
+  const dias = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); dias.push(d); }
+  const hoje = mhISO(new Date());
+  return lista.map(h => {
+    let streak = 0; const d = new Date(); if (!feitos.has(h.id + '|' + mhISO(d))) d.setDate(d.getDate() - 1);
+    while (feitos.has(h.id + '|' + mhISO(d))) { streak++; d.setDate(d.getDate() - 1); }
+    const feitoHoje = feitos.has(h.id + '|' + hoje);
+    const bolas = dias.map(x => { const iso = mhISO(x), ok = feitos.has(h.id + '|' + iso);
+      return '<span title="' + iso.split('-').reverse().join('/') + '" onclick="mhToggle(\'' + h.id + '\',\'' + iso + '\')" style="cursor:pointer;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;background:' + (ok ? 'var(--green)' : 'var(--bg3,#2a2a2a)') + ';color:' + (ok ? '#fff' : 'var(--text3)') + '">' + ['D','S','T','Q','Q','S','S'][x.getDay()] + '</span>'; }).join('');
+    return '<div class="card" style="margin-bottom:10px"><div class="card-body" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 18px">'
+      + '<button class="btn btn-sm ' + (feitoHoje ? 'btn-primary' : 'btn-ghost') + '" onclick="mhToggle(\'' + h.id + '\',\'' + hoje + '\')">' + (feitoHoje ? '✓ Hoje' : 'Marcar hoje') + '</button>'
+      + '<div style="flex:1;min-width:160px"><div style="font-weight:600;font-size:14px">' + propEsc(h.nome) + '</div><div style="margin-top:4px">' + mhBadge(h.escopo) + ' <span style="font-size:11.5px;color:var(--text3);margin-left:6px">🔥 ' + streak + ' dia' + (streak === 1 ? '' : 's') + ' seguido' + (streak === 1 ? '' : 's') + '</span></div></div>'
+      + '<div style="display:flex;gap:4px">' + bolas + '</div>'
+      + '<button class="btn btn-ghost btn-sm" title="Arquivar (não apaga o histórico)" onclick="mhArquivarHabito(\'' + h.id + '\')">📦</button></div></div>';
+  }).join('');
+}
+function mhHtmlMetas() {
+  const lista = MH.metas.filter(m => MH.escopo === 'todos' || m.escopo === MH.escopo);
+  if (!lista.length) return '<div class="card"><div class="card-body" style="color:var(--text3)">Nenhuma meta ainda. Clique em <b>+ Novo</b> para criar.</div></div>';
+  return lista.map(m => {
+    const alvo = Number(m.valor_alvo) || 0, atual = Number(m.valor_atual) || 0;
+    const pct = m.status === 'concluida' ? 100 : (alvo > 0 ? Math.min(100, Math.round(atual / alvo * 100)) : 0);
+    let prazo = '';
+    if (m.prazo) { const dd = Math.round((new Date(m.prazo + 'T12:00:00') - new Date()) / 864e5); prazo = '<span style="font-size:11.5px;color:' + (dd < 0 && m.status !== 'concluida' ? 'var(--red)' : 'var(--text3)') + '">📅 ' + m.prazo.split('-').reverse().join('/') + (m.status === 'concluida' ? '' : (dd < 0 ? ' · atrasada' : ' · faltam ' + dd + ' dia' + (dd === 1 ? '' : 's'))) + '</span>'; }
+    const prog = alvo > 0 ? '<div style="font-size:11.5px;color:var(--text2);margin-top:6px">' + atual + ' de ' + alvo + ' ' + propEsc(m.unidade || '') + ' · ' + pct + '%</div>' : '';
+    return '<div class="card" style="margin-bottom:10px"><div class="card-body" style="padding:14px 18px">'
+      + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:14px">' + (m.status === 'concluida' ? '✅ ' : '') + propEsc(m.titulo) + '</div><div style="margin-top:4px">' + mhBadge(m.escopo) + ' ' + prazo + '</div></div>'
+      + (m.status !== 'concluida' ? (alvo > 0 ? '<button class="btn btn-ghost btn-sm" onclick="mhProgresso(\'' + m.id + '\')">Atualizar progresso</button>' : '') + '<button class="btn btn-ghost btn-sm" onclick="mhConcluirMeta(\'' + m.id + '\')">Concluir</button>' : '')
+      + '<button class="btn btn-ghost btn-sm" title="Arquivar (não apaga o histórico)" onclick="mhArquivarMeta(\'' + m.id + '\')">📦</button></div>'
+      + '<div style="height:8px;border-radius:99px;background:var(--bg3,#2a2a2a);margin-top:10px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,var(--orange,#fb923c),var(--green))"></div></div>' + prog + '</div></div>';
+  }).join('');
+}
+async function mhToggle(habId, iso) {
+  const atual = MH.regs.find(r => r.habito_id === habId && r.data === iso);
+  const novo = !(atual && atual.feito);
+  try {
+    await mhReq('thothe_habitos_registros?on_conflict=habito_id,data', { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation', body: { habito_id: habId, data: iso, feito: novo } });
+    if (atual) atual.feito = novo; else MH.regs.push({ habito_id: habId, data: iso, feito: novo });
+    mhRender();
+  } catch (e) { alert('Não foi possível salvar: ' + e.message); }
+}
+async function mhArquivarHabito(id) {
+  if (!confirm('Arquivar este hábito? Ele some da lista, mas o histórico continua guardado.')) return;
+  try { await mhReq('thothe_habitos?id=eq.' + id, { method: 'PATCH', body: { ativo: false } }); MH.habitos = MH.habitos.filter(h => h.id !== id); mhRender(); } catch (e) { alert('Não foi possível arquivar: ' + e.message); }
+}
+async function mhPatchMeta(id, corpo) {
+  const r = await mhReq('thothe_metas?id=eq.' + id, { method: 'PATCH', body: corpo });
+  const m = MH.metas.find(x => x.id === id); if (m && r && r[0]) Object.assign(m, r[0]);
+}
+async function mhProgresso(id) {
+  const m = MH.metas.find(x => x.id === id); if (!m) return;
+  const v = prompt('Quanto você já alcançou? (alvo: ' + m.valor_alvo + ' ' + (m.unidade || '') + ')', m.valor_atual); if (v === null) return;
+  const n = Number(String(v).replace(',', '.')); if (isNaN(n) || n < 0) { alert('Digite um número válido.'); return; }
+  try { await mhPatchMeta(id, { valor_atual: n }); if (n >= Number(m.valor_alvo) && confirm('Você atingiu o alvo. Marcar a meta como concluída?')) await mhPatchMeta(id, { status: 'concluida' }); mhRender(); } catch (e) { alert('Não foi possível salvar: ' + e.message); }
+}
+async function mhConcluirMeta(id) { try { await mhPatchMeta(id, { status: 'concluida' }); mhRender(); } catch (e) { alert('Não foi possível salvar: ' + e.message); } }
+async function mhArquivarMeta(id) {
+  if (!confirm('Arquivar esta meta? Ela some da lista, mas o histórico continua guardado.')) return;
+  try { await mhReq('thothe_metas?id=eq.' + id, { method: 'PATCH', body: { status: 'arquivada' } }); MH.metas = MH.metas.filter(m => m.id !== id); mhRender(); } catch (e) { alert('Não foi possível arquivar: ' + e.message); }
+}
+function mhNovo() {
+  MH.modo = MH.aba === 'metas' ? 'meta' : 'habito';
+  document.getElementById('mh-modal-titulo').textContent = MH.modo === 'meta' ? '🎯 Nova meta' : '🔁 Novo hábito';
+  document.getElementById('mh-f-nome-lbl').textContent = MH.modo === 'meta' ? 'Título da meta' : 'Nome do hábito';
+  document.getElementById('mh-f-meta-campos').style.display = MH.modo === 'meta' ? '' : 'none';
+  ['mh-f-nome', 'mh-f-prazo', 'mh-f-alvo', 'mh-f-un'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('mh-f-escopo').value = MH.escopo === 'profissional' ? 'profissional' : 'pessoal';
+  document.getElementById('mh-f-erro').style.display = 'none';
+  openModal('modal-mh');
+}
+async function mhSalvar() {
+  const nome = document.getElementById('mh-f-nome').value.trim(), escopo = document.getElementById('mh-f-escopo').value;
+  const er = document.getElementById('mh-f-erro'); er.style.display = 'none';
+  if (!nome) { er.textContent = 'Preencha o nome.'; er.style.display = ''; return; }
+  const btn = document.getElementById('mh-f-salvar'); btn.disabled = true;
+  try {
+    if (MH.modo === 'meta') {
+      const alvo = document.getElementById('mh-f-alvo').value;
+      const r = await mhReq('thothe_metas', { method: 'POST', body: { titulo: nome, escopo, prazo: document.getElementById('mh-f-prazo').value || null, valor_alvo: alvo === '' ? null : Number(alvo), unidade: document.getElementById('mh-f-un').value.trim() || null } });
+      MH.metas.unshift(r[0]);
+    } else {
+      const r = await mhReq('thothe_habitos', { method: 'POST', body: { nome, escopo } });
+      MH.habitos.push(r[0]);
+    }
+    closeModal('modal-mh'); mhRender();
+  } catch (e) { er.textContent = 'Não foi possível salvar: ' + e.message; er.style.display = ''; }
+  btn.disabled = false;
+}
 
 function renderAll() {
   const active = document.querySelector('.page.active');
@@ -9718,6 +9905,8 @@ function aplicarEstadoSidebarSalvo() {
   if (SUPA_URL && SUPA_KEY) {
     const ok = await authRestoreSession();
     if (ok) startApp(); else showAuthGate();
+  } else if (SUPA_KEY_REJEITADA) {
+    showAuthGate();
   } else {
     startApp();
   }
