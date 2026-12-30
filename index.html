@@ -905,6 +905,12 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
 #fech-resumo .metric-value{font-size:22px}
 @media(max-width:700px){.ob-resumo{grid-template-columns:repeat(2,1fr)}.ob-bar input{max-width:100%!important;flex:1}}
 
+
+.metric-card.fin-ok{border-color:var(--border)!important;background:var(--surface)!important}
+#fin-devido-anterior-card{border-color:var(--border)!important}
+#fin-devido-anterior-card.tem-divida{border-color:var(--red)!important}
+.card-header{padding-top:14px;padding-bottom:14px}
+.empty-state .ico{filter:grayscale(.4);opacity:.8}
 </style>
 </head>
 <body>
@@ -1649,9 +1655,9 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
               <div style="font-size:12.5px;color:var(--text2);margin-top:4px">Escolha o tipo, selecione as cláusulas que valem para o cliente e edite o texto se precisar.</div>
             </div>
             <button class="btn btn-primary" onclick="abrirContratoModal('', 'continuado')">🔁 Recorrente (mensal/anual)</button>
-            <button class="btn btn-primary" onclick="abrirContratoModal('', 'regularizacao')">🧾 Regularização</button>
+            <button class="btn btn-ghost" onclick="abrirContratoModal('', 'regularizacao')">🧾 Regularização</button>
             <button class="btn btn-primary" onclick="abrirContratoModal('', 'abertura')">🏢 Abertura</button>
-            <button class="btn btn-primary" onclick="abrirContratoModal('', 'cancelamento')">🛑 Cancelamento</button>
+            <button class="btn btn-ghost" onclick="abrirContratoModal('', 'cancelamento')">🛑 Cancelamento</button>
           </div>
         </div>
         <div class="card hud" style="margin-bottom:14px">
@@ -1695,8 +1701,8 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
               <div style="font-size:12.5px;color:var(--text2);margin-top:4px">Escolha o tipo. Na regularização, cole a pesquisa fiscal e o sistema monta as etapas para você valorizar.</div>
             </div>
             <button class="btn btn-primary" onclick="abrirPropostaModal('', 'abertura')">🏢 Abertura</button>
-            <button class="btn btn-primary" onclick="abrirPropostaModal('', 'cancelamento')">🛑 Cancelamento</button>
-            <button class="btn btn-primary" onclick="abrirPropostaModal('', 'regularizacao')">🧾 Regularização</button>
+            <button class="btn btn-ghost" onclick="abrirPropostaModal('', 'cancelamento')">🛑 Cancelamento</button>
+            <button class="btn btn-ghost" onclick="abrirPropostaModal('', 'regularizacao')">🧾 Regularização</button>
           </div>
         </div>
         <div class="card hud">
@@ -4328,8 +4334,8 @@ function renderClientes() {
     <tr onclick="openClienteModal('${c.id}')" style="cursor:pointer;${c.status!=='ativo'?'opacity:.55':''}">
       <td style="font-family:var(--font-mono);color:var(--text3)">${c.codigo || '—'}</td>
       <td><strong>${c.nome}</strong>${c.contato?`<div style="font-size:11px;color:var(--text3)">${c.contato}</div>`:''}</td>
-      <td>${tipoLabel[c.tipo]}</td>
-      <td>${upsellLabel[c.upsell]}</td>
+      <td>${tipoLabel[c.tipo]||'<span class="chip chip-gray">—</span>'}</td>
+      <td>${upsellLabel[c.upsell]||'<span class="chip chip-gray">—</span>'}</td>
       <td>${fmtMoney(honV(c))}</td>
       <td><span class="chip ${c.status==='ativo'?'chip-green':'chip-gray'}" style="cursor:pointer" onclick="event.stopPropagation();toggleClienteStatus('${c.id}')" title="Clique para ${c.status==='ativo'?'inativar':'ativar'}">${c.status}</span></td>
       <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();setClienteFoco('${c.id}')" title="Filtrar todo o sistema por este cliente">🎯</button><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openClienteModal('${c.id}')">✏️</button><button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteCliente('${c.id}')">🗑️</button></td>
@@ -6168,6 +6174,7 @@ function renderPrevisaoRecebimento() {
   const emAbertoQtdEl = document.getElementById('fin-em-aberto-qtd');
   if (emAbertoEl) emAbertoEl.textContent = fmtMoney(totalEmAberto);
   if (emAbertoQtdEl) emAbertoQtdEl.textContent = devedores.length ? `${devedores.length} em aberto` : 'Tudo em dia 🎉';
+  finNeutraZeros();
 
   const origemLabel = { recorrente:'Recorrente', avulso:'Avulso', manual:'Lançamento' };
   const origemChip = { recorrente:'chip-blue', avulso:'chip-purple', manual:'chip-gray' };
@@ -6360,6 +6367,7 @@ function renderFinanceiro() {
   const resEl = document.getElementById('fin-resultado');
   resEl.textContent = fmtMoney(receita-despesa);
   resEl.style.color = (receita-despesa) >= 0 ? 'var(--green)' : 'var(--red)';
+  finNeutraZeros();
   const mesNavEl = document.getElementById('fin-mes-label');
   if (mesNavEl) mesNavEl.textContent = mesLabel(finMesAtual);
 
@@ -7238,6 +7246,16 @@ function obrigRenderResumo() {
     .map(([l,n,c]) => `<div class="ob-kpi"><span>${l}</span><b style="${c?'color:'+c:''}">${n}</b></div>`).join('');
   document.querySelectorAll('#obrig-seg button').forEach(b => b.classList.toggle('on', b.dataset.f === obrigFiltro));
 }
+// Valores zerados ficam neutros (sem vermelho/verde/laranja chamando atenção sem motivo)
+function finNeutraZeros() {
+  const zero = t => /^R\$\s*0(,00)?$/.test(String(t||'').replace(/\u00a0/g,' ').trim());
+  const emA = document.getElementById('fin-em-aberto');
+  const card = emA && emA.closest('.metric-card');
+  if (card) card.classList.toggle('fin-ok', zero(emA.textContent));
+  ['fin-em-aberto','fin-previsto','fin-receita','fin-despesa','fin-resultado'].forEach(id => {
+    const e = document.getElementById(id); if (e && zero(e.textContent)) e.style.color = 'var(--text)';
+  });
+}
 function renderObrigacoes() {
   let obrigacoes = DB.get('obrigacoes').filter(o => focoOk(o.clienteId));
   if (obrigFiltro === 'pendentes') obrigacoes = obrigacoes.filter(o=>o.status!=='concluida');
@@ -7688,6 +7706,8 @@ function renderDevidoAnterior() {
 
   const tituloValorEl = document.getElementById('fin-devido-anterior-total');
   if (tituloValorEl) tituloValorEl.textContent = fmtMoney(totalGeral);
+  card.classList.toggle('tem-divida', totalGeral > 0);
+  if (tituloValorEl) tituloValorEl.style.color = totalGeral > 0 ? 'var(--red)' : 'var(--text)';
 
   el.style.display = devidoAnteriorExpandido ? 'block' : 'none';
   const chevron = document.getElementById('fin-devido-anterior-chevron');
