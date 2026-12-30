@@ -662,6 +662,12 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
 .cot-valor { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin-top: 3px; }
 .cot-var { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; white-space: nowrap; }
 @media (max-width: 900px) { .cot-grid { grid-template-columns: 1fr; } }
+
+/* ── desempenho: sem blur/animações caras ── */
+.topbar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.modal-overlay { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.hero-sky .nuvem, .clima-cena .neblina { filter: none !important; }
+#splash::before, #auth-gate::before { filter: none !important; animation: none !important; }
 </style>
 </head>
 <body>
@@ -2427,7 +2433,12 @@ const SUPA_KEY = (function(){ const raw = localStorage.getItem('growth_supa_key'
 const SUPA_USER = 'default';
 
 const DB = {
-  get: (k) => JSON.parse(localStorage.getItem('gw_' + k) || '[]'),
+  _cache: {},
+  get: (k) => {
+    const raw = localStorage.getItem('gw_' + k) || '[]', c = DB._cache[k];
+    if (c && c.raw === raw) return c.val;   // mesmo conteúdo salvo → reaproveita (evita reprocessar centenas de tarefas a cada leitura)
+    const val = JSON.parse(raw); DB._cache[k] = { raw, val }; return val;
+  },
   _escritaLocal: {},   // chave → timestamp da última escrita local (protege contra o pull sobrescrever)
   _pendentes: 0,       // pushes em andamento
   set: (k, v) => {
@@ -2480,7 +2491,8 @@ const DB = {
           const loc = JSON.parse(localStorage.getItem('gw_' + localKey) || 'null');
           if (Array.isArray(row.valor) && row.valor.length === 0 && Array.isArray(loc) && loc.length > 0) { DB._push(localKey, loc).catch(()=>{}); return; }
         } catch (e) {}
-        localStorage.setItem('gw_' + localKey, JSON.stringify(row.valor));
+        const novo = JSON.stringify(row.valor);
+        if (localStorage.getItem('gw_' + localKey) !== novo) { localStorage.setItem('gw_' + localKey, novo); DB._mudou = true; }
       });
       return rows.length;
     } catch (e) { DB._ultimoPull = { status: 'sem resposta', erro: e.message, chaves: {} }; return false; }
@@ -2707,7 +2719,7 @@ function toast(msg) {
   window.__toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); if (DB._renderPendente && !document.querySelector('.modal-overlay.open')) { DB._renderPendente = false; setTimeout(renderAll, 50); } }
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function fmtMoney(v) { return 'R$ ' + Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2}); }
 function ordenarPorCodigo(a,b) { return (a.codigo||'999').localeCompare(b.codigo||'999'); }
@@ -9949,7 +9961,17 @@ function startApp() {
   } else if (SUPA_URL && SUPA_KEY) {
     const sujo = localStorage.getItem('gw_offline_dirty') === '1';
     (backupLocalDiario(), sujo ? DB.pushAll().then(ok => { if (ok) localStorage.removeItem('gw_offline_dirty'); }) : Promise.resolve()).then(() => DB.pull()).then(() => { gerarCodigosClientes(true); limparTarefasAcordar(); arquivarPessoal(); migrarObrigFechamentoRecorrente(); migrarObrigEtapasV1(); migrarEtapasExecucaoPropostas(); importarEmailsOutlookV1(); gerarObrigacoesDoMes(false); gerarOcorrenciasRecorrentesFuturas(); renderAll(); });
-    setInterval(() => { DB.pull().then(n => { if (n) renderAll(); }); verificarSincronia(); }, 30000);
+    setInterval(() => {
+      if (document.hidden) return;   // aba em segundo plano: não gasta processamento
+      DB._mudou = false;
+      DB.pull().then(n => {
+        if (!n || !DB._mudou) return;   // nada mudou na nuvem: não redesenha a tela
+        const ae = document.activeElement, digitando = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+        if (document.querySelector('.modal-overlay.open') || digitando) { DB._renderPendente = true; return; }   // não atrapalha quem está editando
+        renderAll();
+      });
+      verificarSincronia();
+    }, 30000);
   } else {
     gerarCodigosClientes(true);
     limparTarefasAcordar();
