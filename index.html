@@ -2458,6 +2458,22 @@ const DB = {
 
   _push: async (chave, valor) => {
     const token = (await authGetAccessToken()) || SUPA_KEY;
+    // Trava de segurança: se este aparelho está com MUITO menos itens que a nuvem, a cópia local está desatualizada. Não envia (evita apagar dados) e baixa a da nuvem.
+    if (Array.isArray(valor) && valor.length >= 0 && !DB._forcar) {
+      try {
+        const rc = await fetch(`${SUPA_URL}/rest/v1/thothe_data?user_id=eq.${SUPA_USER}&chave=eq.growth_${chave}&select=valor`, { headers: { 'apikey': SUPA_KEY, 'Authorization': `Bearer ${token}` } });
+        if (rc.ok) {
+          const lin = await rc.json(), nuvem = lin[0] && Array.isArray(lin[0].valor) ? lin[0].valor.length : 0;
+          if (nuvem >= 20 && valor.length < nuvem * 0.6) {
+            console.warn(`Envio de "${chave}" bloqueado: local ${valor.length} x nuvem ${nuvem}`);
+            DB._escritaLocal[chave] = 0;
+            try { toast('⚠️ Cópia local desatualizada — recarregando da nuvem para não perder dados'); } catch (e) {}
+            DB.pull().then(() => { try { renderAll(); } catch (e) {} });
+            return;
+          }
+        }
+      } catch (e) {}
+    }
     const r = await fetch(`${SUPA_URL}/rest/v1/thothe_data`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'apikey': SUPA_KEY, 'Authorization': `Bearer ${token}`, 'Prefer': 'resolution=merge-duplicates' },
@@ -3537,6 +3553,7 @@ async function mhFilaProcessar() {
   try {
     const cmds = await mhReq('thothe_comandos?status=eq.pendente&select=*&order=criado_em.asc&limit=20');
     if (!cmds || !cmds.length) return;
+    try { await DB.pull(); } catch (e) {}   // sempre parte da versão mais recente da nuvem antes de aplicar
     let aplicados = 0;
     for (const c of cmds) {
       let st = 'aplicado', res = '';
