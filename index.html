@@ -3546,10 +3546,14 @@ async function mhFilaProcessar() {
           if (tarefas.some(t => t.comandoId === c.id)) { res = 'já existia'; st = 'ignorado'; }
           else {
             const titulo = String(p.titulo || '').trim().slice(0, 200);
+            const dataT = /^\d{4}-\d{2}-\d{2}$/.test(p.data || '') ? p.data : today();
+            const chaveT = titulo.toLowerCase().replace(/\s+/g, ' ');
+            const dupl = tarefas.some(t => t.origemMuse && t.museEm && (Date.now() - t.museEm) < 600000 && t.data === dataT && String(t.titulo || '').toLowerCase().replace(/\s+/g, ' ') === chaveT);
             if (!titulo) { st = 'erro'; res = 'título vazio'; }
+            else if (dupl) { st = 'ignorado'; res = 'duplicado (mesmo título e data em menos de 10 min)'; }
             else {
-              tarefas.push({ id: DB.id(), tipo: p.tipo === 'pessoal' ? 'pessoal' : 'profissional', origemMuse: true, comandoId: c.id, titulo, clienteId: '',
-                data: /^\d{4}-\d{2}-\d{2}$/.test(p.data || '') ? p.data : today(), hora: /^\d{2}:\d{2}$/.test(p.hora || '') ? p.hora : '',
+              tarefas.push({ id: DB.id(), tipo: p.tipo === 'pessoal' ? 'pessoal' : 'profissional', origemMuse: true, museEm: Date.now(), comandoId: c.id, titulo, clienteId: '',
+                data: dataT, hora: /^\d{2}:\d{2}$/.test(p.hora || '') ? p.hora : '',
                 prioridade: p.prioridade === 'alta' ? 'urgente' : 'normal', recorrencia: '', comentarios: 'Criada pela Muse', status: 'pendente', horaCriacao: horaAgora(), etapas: [] });
               DB.set('tarefas', tarefas); res = 'tarefa criada'; aplicados++;
             }
