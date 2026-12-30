@@ -2732,8 +2732,60 @@ const DB = {
       try { await DB._pushBloco(chave, valor); } catch (e) { console.warn('cópia em bloco das tarefas falhou:', e.message); }
       return;
     }
+    if (DB._COLS[chave] && DB._tabelaCol[chave] !== false && Array.isArray(valor)) {
+      try { await DB._pushCol(chave, valor); }
+      catch (e) { if (e && e.semTabela) { DB._tabelaCol[chave] = false; } else { throw e; } }
+      try { await DB._pushBloco(chave, valor); } catch (e) { console.warn('cópia em bloco de ' + chave + ' falhou:', e.message); }
+      return;
+    }
     return DB._pushBloco(chave, valor);
   },
+  // Clientes e financeiro: mesma ideia das tarefas (1 linha por item, só envia o que mudou, exclusão lógica, travas de segurança)
+  _COLS: { clientes: 'thothe_clientes', financeiro: 'thothe_financeiro' },
+  _tabelaCol: {},
+  _snapCol: {},
+  _cfila: {},
+  _snapColLer: (c) => { try { return JSON.parse(localStorage.getItem('gw__snap_' + c) || 'null'); } catch (e) { return null; } },
+  _snapColSalvar: (c, lista) => { const m = {}; lista.forEach(t => { if (t && t.id) m[t.id] = DB._hash(JSON.stringify(t)); }); DB._snapCol[c] = m; try { localStorage.setItem('gw__snap_' + c, JSON.stringify(m)); } catch (e) {} },
+  _snapColLimpar: (c) => { DB._snapCol[c] = null; try { localStorage.removeItem('gw__snap_' + c); } catch (e) {} },
+  _lerColNuvem: async (c) => {
+    const h = await DB._hdr(), out = [], tab = DB._COLS[c];
+    for (let off = 0; off < 20000; off += 1000) {
+      const r = await fetch(`${SUPA_URL}/rest/v1/${tab}?excluido_em=is.null&select=id,dados&order=id.asc&limit=1000&offset=${off}`, { headers: h });
+      if (r.status === 404 || r.status === 400) { const e = new Error('tabela ' + tab + ' indisponível'); e.semTabela = true; throw e; }
+      if (!r.ok) throw new Error('leitura de ' + c + ' falhou (' + r.status + ')');
+      const rows = await r.json(); out.push(...rows); if (rows.length < 1000) break;
+    }
+    return out;
+  },
+  _pushCol: (c, lista) => (DB._cfila[c] = (DB._cfila[c] || Promise.resolve()).catch(() => {}).then(async () => {
+    const h = await DB._hdr(), tab = DB._COLS[c];
+    let snap = DB._snapCol[c] || DB._snapColLer(c), soInserir = false;
+    if (!snap) { snap = {}; soInserir = true; }   // sem referência da última sincronia: só ENVIA o que ainda não existe na nuvem (nunca sobrescreve)
+    const atuais = {}; lista.forEach(t => { if (t && t.id) atuais[t.id] = t; });
+    const mudou = Object.keys(atuais).filter(id => soInserir || snap[id] !== DB._hash(JSON.stringify(atuais[id])));
+    const removidas = Object.keys(snap).filter(id => !atuais[id]);
+    if (removidas.length > Math.max(20, Object.keys(snap).length * 0.5)) {   // trava: exclusão em massa suspeita (cópia local desatualizada)
+      console.warn('Exclusão em massa bloqueada (' + c + '):', removidas.length);
+      try { toast('⚠️ Cópia local desatualizada — recarregando da nuvem para não perder dados'); } catch (e) {}
+      DB._escritaLocal[c] = 0; DB._snapColLimpar(c);
+      DB.pull().then(() => { try { renderAll(); } catch (e) {} });
+      return;
+    }
+    for (let i = 0; i < mudou.length; i += 200) {
+      const lote = mudou.slice(i, i + 200).map(id => ({ id, dados: atuais[id], excluido_em: null }));
+      const r = await fetch(`${SUPA_URL}/rest/v1/${tab}?on_conflict=user_id,id`, { method: 'POST', headers: { ...h, 'Prefer': soInserir ? 'resolution=ignore-duplicates,return=minimal' : 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(lote) });
+      if (r.status === 404) { const e = new Error('tabela ' + tab + ' indisponível'); e.semTabela = true; throw e; }
+      if (!r.ok) throw new Error('envio de ' + c + ' falhou (' + r.status + '): ' + await r.text().catch(() => ''));
+    }
+    for (let i = 0; i < removidas.length; i += 100) {
+      const ids = removidas.slice(i, i + 100).map(x => '"' + String(x).replace(/"/g, '') + '"').join(',');
+      const r = await fetch(`${SUPA_URL}/rest/v1/${tab}?id=in.(${encodeURIComponent(ids)})`, { method: 'PATCH', headers: { ...h, 'Prefer': 'return=minimal' }, body: JSON.stringify({ excluido_em: new Date().toISOString() }) });
+      if (!r.ok) throw new Error('exclusão de ' + c + ' falhou (' + r.status + ')');
+    }
+    if (soInserir) { try { const n = await DB._lerColNuvem(c); DB._snapColSalvar(c, n.map(x => x.dados)); } catch (e) {} }
+    else DB._snapColSalvar(c, lista);
+  })),
   _hash: (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return String(h); },
   _tsnapLer: () => { try { return JSON.parse(localStorage.getItem('gw__tsnap') || 'null'); } catch (e) { return null; } },
   _tsnapSalvar: (lista) => { const m = {}; lista.forEach(t => { if (t && t.id) m[t.id] = DB._hash(JSON.stringify(t)); }); DB._tsnap = m; try { localStorage.setItem('gw__tsnap', JSON.stringify(m)); } catch (e) {} },
@@ -2833,9 +2885,25 @@ const DB = {
           tarefasDaTabela = true;
         } catch (e) { if (e && e.semTabela) DB._tabelaTarefas = false; else console.warn('leitura da tabela de tarefas falhou:', e.message); }
       } else if (DB._tabelaTarefas !== false) tarefasDaTabela = true;   // escrita local recente: não mexe
+      const colDaTabela = {};
+      for (const c of Object.keys(DB._COLS)) {
+        if (DB._tabelaCol[c] === false) continue;
+        if (Date.now() - (DB._escritaLocal[c] || 0) < 60000) { colDaTabela[c] = true; continue; }   // escrita local recente: não mexe
+        try {
+          const nuvem = await DB._lerColNuvem(c), loc = DB.get(c);
+          if (nuvem.length === 0 && loc.length > 0) { DB._snapColLimpar(c); DB._push(c, loc).catch(() => {}); }
+          else {
+            const lista = nuvem.map(x => x.dados), novo = JSON.stringify(lista);
+            if (localStorage.getItem('gw_' + c) !== novo) { localStorage.setItem('gw_' + c, novo); DB._mudou = true; }
+            DB._snapColSalvar(c, lista);
+          }
+          colDaTabela[c] = true;
+        } catch (e) { if (e && e.semTabela) DB._tabelaCol[c] = false; else console.warn('leitura da tabela de ' + c + ' falhou:', e.message); }
+      }
       rows.forEach(row => {
         const localKey = row.chave.replace(/^growth_/, '');
         if (localKey === 'tarefas' && tarefasDaTabela) return;   // fonte de verdade das tarefas = tabela
+        if (colDaTabela[localKey]) return;                       // clientes/financeiro: fonte de verdade = tabela
         if (Date.now() - (DB._escritaLocal[localKey] || 0) < 60000) return;
         // Proteção: se a nuvem veio VAZIA mas este aparelho tem dados, não apaga o local (e devolve o local para a nuvem)
         try {
