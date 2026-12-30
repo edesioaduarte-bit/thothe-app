@@ -5,6 +5,7 @@
 <script>(function(){try{
   // Identidade ThoThe (preto + dourado): na primeira abertura desta versão, muda para o tema escuro da marca (o botão de tema continua valendo)
   if (!localStorage.getItem('growth_theme_marca')) { localStorage.setItem('growth_theme_marca','1'); localStorage.setItem('growth_theme','dark'); }
+  if (!localStorage.getItem('growth_theme_v3')) { localStorage.setItem('growth_theme_v3','1'); localStorage.setItem('growth_theme','dark'); }
   var t=localStorage.getItem('growth_theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <meta name="theme-color" content="#0B0906">
@@ -911,6 +912,145 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
 #fin-devido-anterior-card.tem-divida{border-color:var(--red)!important}
 .card-header{padding-top:14px;padding-bottom:14px}
 .empty-state .ico{filter:grayscale(.4);opacity:.8}
+
+/* ═══════════════════════════════════════════════════════════════════
+   THOTHE DESIGN SYSTEM v3 — grafite e dourado, abas no topo, cartões suaves
+   Camada final de aparência. Não altera funções nem dados.
+   ═══════════════════════════════════════════════════════════════════ */
+:root[data-theme="dark"] {
+  --bg:#0D0E11; --bg-grad:#0D0E11; --surface:#15171C; --surface2:#111317; --surface2b:#1A1D23; --surface3:#21252C;
+  --border:rgba(255,255,255,.07); --border2:rgba(255,255,255,.14);
+  --text:#EDEBE4; --text2:#A9A59A; --text3:#76736B; --ink:237,235,228;
+  --accent:#D9B25C; --accent-l:rgba(217,178,92,.12); --accent-m:#E8CB8A; --accent2:#7FA6D6; --accent2-l:rgba(127,166,214,.12);
+  --gold:#D9B25C; --gold-l:#E8CB8A;
+  --green:#5FCB8C; --green-l:rgba(95,203,140,.12); --amber:#E5B34A; --amber-l:rgba(229,179,74,.12);
+  --red:#EE7B7B; --red-l:rgba(238,123,123,.11); --purple:#A99BEA; --purple-l:rgba(169,155,234,.13);
+  --radius:14px; --radius-lg:20px;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.35); --shadow:0 10px 30px rgba(0,0,0,.32); --shadow-lg:0 30px 80px rgba(0,0,0,.6);
+  --glass-bg:#15171C; --glass-bg2:#15171C;
+}
+:root[data-theme="light"] {
+  --bg:#F3F1EB; --bg-grad:#F3F1EB; --surface:#FFFFFF; --surface2:#FAF9F6; --surface2b:#F6F4EF; --surface3:#EEEBE3;
+  --border:rgba(40,32,12,.09); --border2:rgba(40,32,12,.17);
+  --text:#1C1A15; --text2:#5C584D; --text3:#8F8A7C; --ink:40,32,12;
+  --accent:#9A7416; --accent-l:rgba(154,116,22,.10); --accent-m:#B8892A; --accent2:#2F5F9A; --accent2-l:rgba(47,95,154,.09);
+  --gold:#9A7416; --gold-l:#B8892A;
+  --green:#157A45; --green-l:rgba(21,122,69,.10); --amber:#A8620B; --amber-l:rgba(168,98,11,.11);
+  --red:#B42323; --red-l:rgba(180,35,35,.08); --purple:#6A3FC4; --purple-l:rgba(106,63,196,.09);
+  --radius:14px; --radius-lg:20px;
+  --shadow-sm:0 1px 2px rgba(40,32,12,.06); --shadow:0 10px 28px rgba(40,32,12,.08); --shadow-lg:0 28px 70px rgba(40,32,12,.2);
+  --glass-bg:#fff; --glass-bg2:#fff;
+}
+:root[data-theme] body { background:var(--bg); }
+
+/* ── estrutura: sem barra lateral, cabeçalho com abas por área ── */
+:root[data-theme] .sidebar, :root[data-theme] #sidebar-reopen-btn, :root[data-theme] #mobile-menu-btn { display:none !important; }
+:root[data-theme] .app { display:none; }
+:root[data-theme] .app.show { display:flex; }
+:root[data-theme] .main { width:100%; }
+.tn { display:flex; align-items:center; gap:22px; height:64px; padding:0 28px; background:var(--surface); border-bottom:1px solid var(--border); flex-shrink:0; position:relative; z-index:30; }
+.tn-brand { display:flex; align-items:center; gap:11px; cursor:pointer; flex-shrink:0; }
+.tn-brand .brand-logo { width:34px; height:34px; border-radius:11px; font-size:13px; }
+.tn-brand-t { display:flex; flex-direction:column; line-height:1.1; }
+.tn-brand-t b { font-size:13px; letter-spacing:.16em; font-weight:700; color:var(--text); }
+.tn-brand-t small { font-size:8.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); margin-top:3px; }
+.tn-areas { display:flex; gap:4px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; padding:2px 0; }
+.tn-areas::-webkit-scrollbar { display:none; }
+.tn-area { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:99px; border:1px solid transparent; background:transparent; color:var(--text2); font:inherit; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:background .15s,color .15s,border-color .15s; }
+.tn-area i { font-size:16px; opacity:.8; }
+.tn-area:hover { background:var(--surface3); color:var(--text); }
+.tn-area.on { background:var(--accent-l); color:var(--accent); border-color:rgba(217,178,92,.32); }
+:root[data-theme="light"] .tn-area.on { border-color:rgba(154,116,22,.3); }
+.tn-area.on i { opacity:1; }
+.tn-tools { display:flex; gap:8px; align-items:center; flex-shrink:0; }
+.tn-tools .top-search { min-width:170px; }
+.tn-tools .cli-foco { max-width:190px; }
+.tn-user { display:flex; align-items:center; gap:6px; flex-shrink:0; padding-left:14px; border-left:1px solid var(--border); }
+.tn-user .sf-avatar { width:32px; height:32px; font-size:11px; }
+:root[data-theme] .topbar { height:auto; min-height:76px; padding:18px 32px 0; border:0; background:transparent !important; align-items:flex-end; gap:20px; flex-wrap:wrap; }
+:root[data-theme] .page-title { font-size:24px; font-weight:700; letter-spacing:-.02em; }
+:root[data-theme] .page-sub { font-size:12.5px; color:var(--text3); margin-top:2px; }
+.tn-sub { display:flex; gap:6px; flex-wrap:wrap; }
+.tn-sub:empty { display:none; }
+.tn-subtab { padding:8px 16px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--text2); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; transition:all .15s; }
+.tn-subtab:hover { color:var(--text); border-color:var(--border2); }
+.tn-subtab.on { background:var(--accent); color:#1A1405; border-color:var(--accent); }
+:root[data-theme] .content { padding:22px 32px 64px; max-width:1560px; margin:0 auto; width:100%; }
+@media (max-width:1180px) { .tn { flex-wrap:wrap; height:auto; padding:10px 16px; gap:10px; } .tn-areas { order:3; flex:1 0 100%; } .tn-brand-t small { display:none; } .tn-tools .top-search span { display:none; } .tn-tools .top-search { min-width:0; } }
+@media (max-width:700px) { :root[data-theme] .topbar { padding:14px 16px 0; } :root[data-theme] .content { padding:16px 14px 56px; } .tn-tools .cli-foco { max-width:120px; } #import-file-input + button, .tn-tools button[title*="Importar"], .tn-tools button[title*="backup"] { display:none; } .tn-user { padding-left:6px; } }
+
+/* ── cartões suaves ── */
+:root[data-theme] .card, :root[data-theme] .metric-card, :root[data-theme] .ob-kpi, :root[data-theme] .fc-card, :root[data-theme] .qd-col, :root[data-theme] .cot-box { background:var(--surface); border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow-sm); }
+:root[data-theme] .card:hover, :root[data-theme] .fc-card:hover { border-color:var(--border2); }
+:root[data-theme] .card-header { padding:18px 22px; border-bottom:1px solid var(--border); }
+:root[data-theme] .card-body { padding:20px 22px; }
+:root[data-theme] .card-title { font-size:14.5px; font-weight:650; letter-spacing:-.005em; }
+:root[data-theme] .metric-card { padding:20px 22px; }
+:root[data-theme] .metric-label { font-size:11.5px; font-weight:600; letter-spacing:.04em; color:var(--text3); text-transform:uppercase; }
+:root[data-theme] .metric-value { font-size:28px; font-weight:700; letter-spacing:-.025em; margin-top:6px; }
+:root[data-theme] .card .tbl, :root[data-theme] .card table { border-radius:0 0 20px 20px; overflow:hidden; }
+:root[data-theme] .qd-card { border-radius:14px; background:var(--surface2b); border:1px solid var(--border); }
+:root[data-theme] .fc-head { padding:16px 18px 10px; }
+:root[data-theme] .ob-kpi { padding:16px 20px; }
+
+/* ── botões, campos, chips ── */
+:root[data-theme] .btn { border-radius:12px; font-weight:600; }
+:root[data-theme] .btn-primary, :root[data-theme="dark"] .btn-primary, :root[data-theme] .btn-primary:focus { background:linear-gradient(180deg,#E8CB8A 0%,#D1A64A 100%) !important; color:#1A1405 !important; border:0 !important; box-shadow:0 6px 18px rgba(209,166,74,.22), inset 0 1px 0 rgba(255,255,255,.4) !important; }
+:root[data-theme="light"] .btn-primary { background:linear-gradient(180deg,#C99A2E 0%,#9A7416 100%) !important; color:#fff !important; box-shadow:0 6px 16px rgba(154,116,22,.25), inset 0 1px 0 rgba(255,255,255,.25) !important; }
+:root[data-theme] .btn-primary:hover, :root[data-theme="dark"] .btn-primary:hover { filter:brightness(1.07); box-shadow:0 8px 22px rgba(209,166,74,.34) !important; }
+:root[data-theme] .btn-ghost { background:var(--surface); border:1px solid var(--border); color:var(--text2); }
+:root[data-theme] .btn-ghost:hover { background:var(--surface3); color:var(--text); border-color:var(--border2); }
+:root[data-theme] .form-control, :root[data-theme] select.form-control, :root[data-theme] input.form-control, :root[data-theme] textarea.form-control { border-radius:12px; background:var(--surface2); border:1px solid var(--border); }
+:root[data-theme] .form-control:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-l); outline:none; }
+:root[data-theme] .chip { border-radius:99px; font-weight:600; }
+:root[data-theme] .seg, :root[data-theme] #agenda-tabs { border-radius:14px; background:var(--surface3); }
+:root[data-theme] .seg-b { border-radius:11px; }
+:root[data-theme] .seg-b.on { background:var(--accent); color:#1A1405; box-shadow:none; }
+:root[data-theme] #agenda-tabs { border-radius:14px !important; }
+:root[data-theme] #agenda-tabs .btn-ghost { border:0; background:transparent; border-radius:11px; }
+:root[data-theme] .top-search { border-radius:99px; background:var(--surface2); border:1px solid var(--border); }
+:root[data-theme] .tbl thead th { font-size:10.5px; letter-spacing:.07em; }
+:root[data-theme] .tbl tbody tr:hover { background:var(--surface2b); }
+:root[data-theme] .modal { border-radius:24px; border:1px solid var(--border2); box-shadow:var(--shadow-lg); background:var(--surface); }
+:root[data-theme] .modal-header, :root[data-theme] .modal-footer { border-color:var(--border); }
+:root[data-theme] .toast { border-radius:14px; }
+
+/* ── abertura (splash + boas-vindas) ── */
+:root[data-theme] #splash { background:radial-gradient(1100px 600px at 50% 30%, #1C1A14 0%, #0D0E11 62%); }
+:root[data-theme] .splash-ring { border-color:rgba(217,178,92,.55); color:#E8CB8A; box-shadow:0 0 0 8px rgba(217,178,92,.06), 0 18px 60px rgba(217,178,92,.18); }
+:root[data-theme] .splash-name { color:#EDEBE4; letter-spacing:.34em; }
+:root[data-theme] .splash-tag { color:#B9A064; letter-spacing:.2em; }
+:root[data-theme] .splash-barra i { background:linear-gradient(90deg,#B8892A,#E8CB8A); }
+#modal-boasvindas { background:radial-gradient(1200px 700px at 50% 0%, rgba(217,178,92,.10), rgba(13,14,17,.92) 60%) !important; }
+#modal-boasvindas .modal { max-width:640px !important; border-radius:28px; overflow:hidden; }
+#modal-boasvindas .bv-topo { background:linear-gradient(160deg,#1E1B14 0%,#15171C 70%) !important; padding:30px 34px 26px; border-bottom:1px solid var(--border); }
+:root[data-theme="light"] #modal-boasvindas .bv-topo { background:linear-gradient(160deg,#FBF6E8 0%,#FFFFFF 70%) !important; }
+.bv-marca { display:flex; align-items:center; gap:10px; font-size:10.5px; letter-spacing:.22em; color:var(--accent); font-weight:700; margin-bottom:22px; position:relative; z-index:2; }
+.bv-marca .brand-logo { width:30px; height:30px; border-radius:10px; font-size:11px; }
+#modal-boasvindas .bv-sky { opacity:.35; }
+#modal-boasvindas .bv-saud { font-size:32px; letter-spacing:-.02em; }
+#modal-boasvindas .bv-chip { border-radius:16px; background:var(--surface3); border:1px solid var(--border); }
+#modal-boasvindas .bv-item { border-radius:16px; }
+
+:root[data-theme] .topbar > div:first-child { flex:0 1 auto; margin-right:8px; }
+.tb-tools { display:flex; gap:8px; align-items:center; margin-left:auto; flex-wrap:wrap; }
+.tb-tools .top-search { min-width:190px; }
+.tb-tools .cli-foco { max-width:200px; }
+@media (max-width:700px) { .tb-tools { margin-left:0; width:100%; } .tb-tools .top-search { flex:1; } .tb-tools button[title*="Importar"], .tb-tools button[title*="backup"] { display:none; } }
+
+#splash::before, #splash::after, #auth-gate::before { display:none !important; }
+#splash, #auth-gate { background:radial-gradient(1100px 620px at 50% 34%, #1E1B13 0%, #0D0E11 64%) !important; }
+:root[data-theme="light"] #splash, :root[data-theme="light"] #auth-gate { background:radial-gradient(1100px 620px at 50% 34%, #FBF6E8 0%, #F3F1EB 64%) !important; }
+#splash .splash-ring { border-color:rgba(217,178,92,.6) !important; box-shadow:0 0 0 9px rgba(217,178,92,.07), 0 20px 70px rgba(217,178,92,.2) !important; animation:none !important; }
+#splash .splash-name { background:linear-gradient(180deg,#F3DFAA,#D9B25C) !important; -webkit-background-clip:text !important; background-clip:text !important; -webkit-text-fill-color:transparent !important; color:transparent !important; letter-spacing:.34em; }
+:root[data-theme="light"] #splash .splash-name { background:linear-gradient(180deg,#B8892A,#8A6612) !important; -webkit-background-clip:text !important; background-clip:text !important; }
+#splash .splash-tag { color:#A99058 !important; }
+#splash .splash-barra { background:rgba(217,178,92,.14) !important; }
+#splash .splash-barra i { background:linear-gradient(90deg,#B8892A,#E8CB8A) !important; }
+
+#auth-gate .head .brand-logo, #auth-gate .logo { border-color:rgba(217,178,92,.6) !important; }
+#auth-gate .box { background:var(--surface); border:1px solid var(--border); border-radius:24px; padding:34px 28px; box-shadow:var(--shadow-lg); }
+:root[data-theme] #auth-gate h1, :root[data-theme] #auth-gate .title { color:var(--text); }
 </style>
 </head>
 <body>
@@ -990,23 +1130,31 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
   <button class="btn btn-ghost btn-sm" id="sidebar-reopen-btn" onclick="toggleSidebar()" title="Mostrar menu" style="display:none;position:fixed;top:14px;left:14px;z-index:70"><i class="ti ti-layout-sidebar-left-expand"></i></button>
 
   <div class="main">
+  <header class="tn" id="tn">
+    <div class="tn-brand" onclick="showPage('dashboard')" title="Início"><div class="brand-logo">Th</div><div class="tn-brand-t"><b>THOTHE</b><small>Gestão Corporativa</small></div></div>
+    <nav class="tn-areas" id="tn-areas" aria-label="Áreas do sistema"></nav>
+    <div class="tn-tools">
+        <button class="btn btn-ghost btn-sm" id="btn-avisos" onclick="avisosAbrir()" title="Avisos do dia" style="position:relative"><i class="ti ti-bell"></i><span id="avisos-n" style="display:none;position:absolute;top:-5px;right:-5px;background:var(--red);color:#fff;border-radius:99px;font-size:9px;font-weight:700;padding:1px 5px;line-height:1.3"></span></button>
+        <span id="sync-badge" onclick="sincronizarAgora()" style="font-size:11px;cursor:pointer;padding:6px 10px;border-radius:99px;background:var(--surface3);display:inline-flex;align-items:center;gap:5px"><i class="ti ti-cloud"></i></span>
+        <button onclick="toggleTheme()" class="btn btn-ghost btn-sm" id="btn-theme-toggle" title="Alternar tema claro/escuro"><i class="ti ti-moon" id="theme-toggle-icon"></i></button>
+        <button class="btn btn-ghost btn-sm" id="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')" style="display:none"><i class="ti ti-menu-2"></i></button>
+    </div>
+    <div class="tn-user" title="Resp.: Edésio Alves Duarte · CRC 1SP345341"><span class="sf-avatar">Th</span><button class="btn btn-ghost btn-sm" onclick="authLogout()" title="Sair"><i class="ti ti-logout"></i></button></div>
+  </header>
     <div class="topbar">
       <div>
         <div class="page-title" id="page-title">Dashboard</div>
         <div class="page-sub" id="page-sub">visão geral do crescimento</div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center">
+      <div class="tn-sub" id="tn-sub"></div>
+      <div class="tb-tools">
         <div class="top-search" onclick="cmdkAbrir()" title="Busca rápida (Cmd/Ctrl + K)"><i class="ti ti-search"></i><span>Pesquisar em tudo…</span></div>
         <select id="cli-foco" class="form-control cli-foco" onchange="setClienteFoco(this.value)" title="Filtrar todo o sistema por cliente"><option value="">👥 Todos os clientes</option></select>
         <button class="btn btn-ghost btn-sm" id="cli-foco-limpar" style="display:none" onclick="setClienteFoco('')" title="Limpar filtro de cliente">✖</button>
         <input type="file" id="import-file-input" accept=".json" style="display:none" onchange="handleImportFile(event)">
         <button onclick="document.getElementById('import-file-input').click()" class="btn btn-ghost btn-sm" title="Importar dados do sistema antigo"><i class="ti ti-upload"></i></button>
         <button onclick="exportarBackup()" class="btn btn-ghost btn-sm" title="Baixar backup dos seus dados (JSON)"><i class="ti ti-download"></i></button>
-        <button class="btn btn-ghost btn-sm" id="btn-avisos" onclick="avisosAbrir()" title="Avisos do dia" style="position:relative"><i class="ti ti-bell"></i><span id="avisos-n" style="display:none;position:absolute;top:-5px;right:-5px;background:var(--red);color:#fff;border-radius:99px;font-size:9px;font-weight:700;padding:1px 5px;line-height:1.3"></span></button>
-        <span id="sync-badge" onclick="sincronizarAgora()" style="font-size:11px;cursor:pointer;padding:6px 10px;border-radius:99px;background:var(--surface3);display:inline-flex;align-items:center;gap:5px"><i class="ti ti-cloud"></i></span>
         <button onclick="configurarSupabase()" class="btn btn-ghost btn-sm" title="Configurar nuvem"><i class="ti ti-settings"></i></button>
-        <button onclick="toggleTheme()" class="btn btn-ghost btn-sm" id="btn-theme-toggle" title="Alternar tema claro/escuro"><i class="ti ti-moon" id="theme-toggle-icon"></i></button>
-        <button class="btn btn-ghost btn-sm" id="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')" style="display:none"><i class="ti ti-menu-2"></i></button>
       </div>
     </div>
 
@@ -2195,6 +2343,7 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
   <div class="modal" style="max-width:560px">
     <div class="modal-body" style="padding:0;max-height:88vh">
       <div class="bv-topo">
+        <div class="bv-marca"><span class="brand-logo">Th</span><span>THOTHE · GESTÃO CORPORATIVA</span></div>
         <div class="bv-sky" id="bv-sky"><span class="astro"></span><i class="nuvem n1"></i><i class="nuvem n2"></i></div>
         <div class="bv-saud" id="bv-saud"></div>
         <div class="bv-data" id="bv-data"></div>
@@ -2210,8 +2359,8 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="fecharBoasVindas()">Fechar</button>
-      <button class="btn btn-primary" onclick="fecharBoasVindas();showPage('agenda')">📅 Ver minha agenda</button>
+      <button class="btn btn-ghost" onclick="fecharBoasVindas();showPage('agenda')">📅 Ver minha agenda</button>
+      <button class="btn btn-primary" onclick="fecharBoasVindas()">Entrar no sistema →</button>
     </div>
   </div>
 </div>
@@ -3767,6 +3916,24 @@ const PAGE_CONFIG = {
   metas:       { title: 'Metas e Hábitos', sub: 'pessoal e profissional, salvos na nuvem' },
 };
 
+const NAV_AREAS = [
+  { id:'inicio', nome:'Início', ic:'ti-layout-dashboard', paginas:['dashboard'] },
+  { id:'agenda', nome:'Agenda', ic:'ti-checklist', paginas:['agenda'] },
+  { id:'clientes', nome:'Clientes e vendas', ic:'ti-users', paginas:['clientes','propostas','contratos'] },
+  { id:'operacao', nome:'Operação', ic:'ti-calendar-due', paginas:['obrigacoes','fechamento'] },
+  { id:'financeiro', nome:'Financeiro', ic:'ti-currency-dollar', paginas:['financeiro','recibos','gestao','relatorios'] },
+  { id:'pessoal', nome:'Pessoal', ic:'ti-target-arrow', paginas:['metas'] },
+];
+const NAV_ROTULO = { dashboard:'Hoje', agenda:'Agenda', clientes:'Clientes', propostas:'Propostas', contratos:'Contratos', obrigacoes:'Obrigações', fechamento:'Fechamento mensal', financeiro:'Financeiro ThoThe', recibos:'Recibos', gestao:'Gestão financeira', relatorios:'Relatórios', metas:'Metas e hábitos' };
+function navMarcar(id) {
+  const box = document.getElementById('tn-areas'); if (!box) return;
+  const area = NAV_AREAS.find(a => a.paginas.includes(id)) || NAV_AREAS[0];
+  if (!box.children.length) box.innerHTML = NAV_AREAS.map(a => `<button class="tn-area" data-area="${a.id}" onclick="showPage('${a.paginas[0]}')"><i class="ti ${a.ic}"></i><span>${a.nome}</span></button>`).join('');
+  box.querySelectorAll('.tn-area').forEach(b => b.classList.toggle('on', b.dataset.area === area.id));
+  const sub = document.getElementById('tn-sub');
+  if (sub) sub.innerHTML = area.paginas.length > 1 ? area.paginas.map(pg => `<button class="tn-subtab ${pg === id ? 'on' : ''}" onclick="showPage('${pg}')">${NAV_ROTULO[pg]}</button>`).join('') : '';
+  const on = box.querySelector('.tn-area.on'); if (on && on.scrollIntoView) { try { on.scrollIntoView({ block:'nearest', inline:'nearest' }); } catch (e) {} }
+}
 function showPage(id) {
   try { propSincronizarAcompanhamento(); } catch (e) {}
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -3777,6 +3944,7 @@ function showPage(id) {
   document.getElementById('page-title').textContent = PAGE_CONFIG[id].title;
   document.getElementById('page-sub').textContent = PAGE_CONFIG[id].sub;
   document.getElementById('sidebar').classList.remove('open');
+  try { navMarcar(id); } catch (e) { console.warn('nav', e); }
   try { popularClienteFoco(); } catch (e) {}
 
   const r = {
