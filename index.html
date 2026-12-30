@@ -833,6 +833,42 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
   :root[data-theme] .topbar > div:first-child { min-width:0; flex:1; }
 }
 @media (max-width:600px) { :root[data-theme] .cli-foco { display:none; } :root[data-theme] #sync-badge span, :root[data-theme] #sync-badge { font-size:10px; padding:4px 8px; } }
+
+/* ── Início "Hoje", abas segmentadas e busca rápida ── */
+.seg { display:inline-flex; padding:3px; gap:2px; background:var(--surface3); border-radius:9px; }
+.seg-b { border:0; background:transparent; color:var(--text2); font:inherit; font-size:12.5px; font-weight:600; padding:5px 14px; border-radius:7px; cursor:pointer; }
+.seg-b.on { background:var(--surface); color:var(--text); box-shadow:var(--shadow-sm); }
+.hj-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+.hj-title { font-size:24px; font-weight:700; letter-spacing:-.02em; }
+.hj-title em { font-style:normal; color:var(--accent); }
+.hj-sub { color:var(--text3); font-size:13px; margin-top:2px; }
+.hj-acts { display:flex; gap:8px; flex-wrap:wrap; }
+.hj-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+.hj-kpi { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px; cursor:pointer; transition:border-color .12s; }
+.hj-kpi:hover { border-color:var(--border2); }
+.hj-kpi small { display:block; color:var(--text3); font-size:11.5px; font-weight:500; }
+.hj-kpi b { display:block; font-size:26px; font-weight:700; letter-spacing:-.02em; margin-top:2px; }
+.hj-kpi span { font-size:11.5px; color:var(--text3); }
+.hj-kpi.red b { color:var(--red); } .hj-kpi.green b { color:var(--green); } .hj-kpi.amber b { color:var(--amber); }
+.hj-grid { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:16px; align-items:start; }
+.hj-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px; }
+.hj-ch { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--border); font-weight:650; font-size:13.5px; }
+.hj-ch a { font-size:12px; font-weight:500; color:var(--accent); cursor:pointer; }
+.hj-row { display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid var(--border); cursor:pointer; }
+.hj-row:last-child { border-bottom:0; } .hj-row:hover { background:var(--surface2); }
+.hj-chk { width:18px; height:18px; border-radius:50%; border:1.5px solid var(--border2); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:11px; color:#fff; }
+.hj-chk:hover { border-color:var(--green); }
+.hj-main { flex:1; min-width:0; } .hj-t { font-size:13.5px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .hj-m { font-size:11.5px; color:var(--text3); margin-top:1px; }
+.hj-tag { font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:6px; background:var(--surface3); color:var(--text2); white-space:nowrap; }
+.hj-tag.red { background:var(--red-l); color:var(--red); } .hj-tag.amber { background:var(--amber-l); color:var(--amber); } .hj-tag.green { background:var(--green-l); color:var(--green); }
+.hj-empty { padding:22px 16px; text-align:center; color:var(--text3); font-size:13px; }
+.hj-bar { height:5px; border-radius:99px; background:var(--surface3); overflow:hidden; margin-top:6px; } .hj-bar i { display:block; height:100%; background:var(--accent-m); }
+@media (max-width:1000px) { .hj-grid { grid-template-columns:1fr; } .hj-kpis { grid-template-columns:repeat(2,1fr); } }
+#cmdk.open { display:flex; }
+.ck-g { font-size:10.5px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--text3); padding:8px 12px 4px; }
+.ck-i { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:8px; cursor:pointer; font-size:13.5px; }
+.ck-i small { margin-left:auto; color:var(--text3); font-size:11.5px; white-space:nowrap; }
+.ck-i.sel, .ck-i:hover { background:var(--accent-l); color:var(--accent); }
 </style>
 </head>
 <body>
@@ -885,15 +921,15 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
 
     <div class="nav-group">
       <div class="nav-item" data-page="dashboard" onclick="showPage('dashboard')" title="Início"><span class="ico"><i class="ti ti-layout-dashboard"></i></span><span class="nav-text">Início</span></div>
-      <div class="nav-label">Relacionamento</div>
+      <div class="nav-item" data-page="agenda" onclick="showPage('agenda')" title="Agenda"><span class="ico"><i class="ti ti-checklist"></i></span><span class="nav-text">Agenda</span></div>
+      <div class="nav-label">Clientes e vendas</div>
       <div class="nav-item" data-page="clientes" onclick="showPage('clientes')" title="Clientes"><span class="ico"><i class="ti ti-users"></i></span><span class="nav-text">Clientes</span></div>
       <div class="nav-item" data-page="propostas" onclick="showPage('propostas')" title="Propostas"><span class="ico"><i class="ti ti-file-text"></i></span><span class="nav-text">Propostas</span></div>
       <div class="nav-item" data-page="contratos" onclick="showPage('contratos')" title="Contratos"><span class="ico"><i class="ti ti-file-description"></i></span><span class="nav-text">Contratos</span></div>
-      <div class="nav-label">Rotina de trabalho</div>
-      <div class="nav-item" data-page="agenda" onclick="showPage('agenda')" title="Agenda"><span class="ico"><i class="ti ti-checklist"></i></span><span class="nav-text">Agenda</span></div>
+      <div class="nav-label">Operação contábil</div>
       <div class="nav-item" data-page="obrigacoes" onclick="showPage('obrigacoes')" title="Obrigações"><span class="ico"><i class="ti ti-calendar-due"></i></span><span class="nav-text">Obrigações</span></div>
       <div class="nav-item" data-page="fechamento" onclick="showPage('fechamento')" title="Fechamento Mensal"><span class="ico"><i class="ti ti-clipboard-check"></i></span><span class="nav-text">Fechamento Mensal</span></div>
-      <div class="nav-label">Dinheiro</div>
+      <div class="nav-label">Financeiro</div>
       <div class="nav-item" data-page="financeiro" onclick="showPage('financeiro')" title="Financeiro ThoThe"><span class="ico"><i class="ti ti-currency-dollar"></i></span><span class="nav-text">Financeiro ThoThe</span></div>
       <div class="nav-item" data-page="recibos" onclick="showPage('recibos')" title="Recibos"><span class="ico"><i class="ti ti-receipt"></i></span><span class="nav-text">Recibos</span></div>
       <div class="nav-item" data-page="gestao" onclick="showPage('gestao')" title="Gestão Financeira"><span class="ico"><i class="ti ti-chart-infographic"></i></span><span class="nav-text">Gestão Financeira</span></div>
@@ -918,7 +954,7 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
         <div class="page-sub" id="page-sub">visão geral do crescimento</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
-        <div class="top-search" onclick="irParaPesquisa()" title="Pesquisar em tudo"><i class="ti ti-search"></i><span>Pesquisar em tudo…</span></div>
+        <div class="top-search" onclick="cmdkAbrir()" title="Busca rápida (Cmd/Ctrl + K)"><i class="ti ti-search"></i><span>Pesquisar em tudo…</span></div>
         <select id="cli-foco" class="form-control cli-foco" onchange="setClienteFoco(this.value)" title="Filtrar todo o sistema por cliente"><option value="">👥 Todos os clientes</option></select>
         <button class="btn btn-ghost btn-sm" id="cli-foco-limpar" style="display:none" onclick="setClienteFoco('')" title="Limpar filtro de cliente">✖</button>
         <input type="file" id="import-file-input" accept=".json" style="display:none" onchange="handleImportFile(event)">
@@ -937,6 +973,12 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
 
       <!-- ══════════ DASHBOARD ══════════ -->
       <div class="page" id="page-dashboard">
+        <div class="seg" id="ini-abas" style="margin-bottom:16px">
+          <button class="seg-b on" id="ini-aba-hoje" onclick="iniAba('hoje')">Hoje</button>
+          <button class="seg-b" id="ini-aba-painel" onclick="iniAba('painel')">Painel</button>
+        </div>
+        <div id="hoje-root"></div>
+        <div id="painel-legado" style="display:none">
         <!-- Topo: saudação, relógio grande e clima -->
         <div class="card hud home-hero" style="margin-bottom:18px;overflow:hidden">
           <div class="hero-sky tarde" id="hero-sky"><span class="astro"></span><i class="nuvem n1"></i><i class="nuvem n2"></i><i class="nuvem n3"></i><i class="estrela" style="left:12%;top:20%"></i><i class="estrela" style="left:30%;top:60%;animation-delay:-1s"></i><i class="estrela" style="left:48%;top:18%;animation-delay:-2s"></i><i class="estrela" style="left:66%;top:70%;animation-delay:-.5s"></i><i class="estrela" style="left:80%;top:30%;animation-delay:-1.6s"></i><i class="estrela" style="left:92%;top:64%;animation-delay:-2.4s"></i></div>
@@ -1128,6 +1170,7 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
             </div>
           </div>
         </div>
+        </div><!-- /painel-legado -->
 
       </div>
 
@@ -2446,6 +2489,13 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
   </div>
 </div>
 
+<div class="modal-overlay" id="cmdk" onclick="if(event.target===this)cmdkFechar()" style="align-items:flex-start;padding-top:12vh">
+  <div class="modal" style="max-width:600px;width:92%;overflow:hidden">
+    <input id="cmdk-in" class="form-control" placeholder="Buscar telas, clientes, tarefas ou ações…  (Esc fecha)" autocomplete="off" oninput="cmdkBuscar(this.value)" onkeydown="cmdkTecla(event)" style="border:0;border-bottom:1px solid var(--border);border-radius:0;min-height:50px;padding:14px 18px;font-size:15px;box-shadow:none">
+    <div id="cmdk-res" style="max-height:52vh;overflow:auto;padding:6px"></div>
+    <div style="padding:8px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);display:flex;gap:14px"><span>↑↓ navegar</span><span>Enter abrir</span><span>Esc fechar</span></div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-avisos">
   <div class="modal" style="max-width:520px">
     <div class="modal-header"><span class="modal-title">🔔 Avisos do dia</span><button class="modal-close" onclick="closeModal('modal-avisos')">×</button></div>
@@ -3927,6 +3977,111 @@ async function mhHtmlRelatorio() {
     + '<div class="card" style="margin-bottom:12px"><div class="card-body"><div style="font-weight:600;margin-bottom:6px">Metas</div>' + linhasMetas + '</div></div>'
     + '<div class="card"><div class="card-body"><div style="font-weight:600;margin-bottom:6px">Atividades registradas (diário)</div>' + (atividades.length ? atividades.map(x => '<div style="font-size:12.5px;margin:5px 0">' + x.data.split('-').reverse().join('/') + ' · ' + propEsc(x.descricao) + (x.duracao_min ? ' <span style="color:var(--text3)">(' + x.duracao_min + ' min)</span>' : '') + ' ' + mhBadge(x.escopo) + (x.origem === 'mcp' ? ' <span style="font-size:10px;color:var(--text3)">via Muse</span>' : '') + '</div>').join('') : '<div style="color:var(--text3);font-size:12.5px">Nada registrado no período.</div>') + '</div></div>';
 }
+
+/* ══════════════ INÍCIO "HOJE", BUSCA RÁPIDA ══════════════ */
+let INI = { aba: 'hoje' };
+function iniAba(a) {
+  INI.aba = a;
+  document.getElementById('ini-aba-hoje').classList.toggle('on', a === 'hoje');
+  document.getElementById('ini-aba-painel').classList.toggle('on', a === 'painel');
+  document.getElementById('hoje-root').style.display = a === 'hoje' ? '' : 'none';
+  document.getElementById('painel-legado').style.display = a === 'painel' ? '' : 'none';
+  if (a === 'hoje') hojeRender(); else { try { renderDashboardLegado(); } catch (e) { console.error(e); } }
+}
+function hojeNomeCliente(id) { const c = id ? DB.get('clientes').find(x => x.id === id) : null; return c ? c.nome : ''; }
+function hojeDataBR(iso) { return iso ? iso.split('-').reverse().slice(0, 2).join('/') : ''; }
+function hojeRender() {
+  const root = document.getElementById('hoje-root'); if (!root) return;
+  const h = today(), tarefas = DB.get('tarefas'), obrigs = DB.get('obrigacoes');
+  const pend = tarefas.filter(t => t.status !== 'concluida' && (!clienteFoco || t.clienteId === clienteFoco));
+  const venc = pend.filter(t => t.data && t.data < h).sort((a, b) => a.data.localeCompare(b.data));
+  const hoje = pend.filter(t => t.data === h).sort((a, b) => (a.hora || '99:99').localeCompare(b.hora || '99:99'));
+  const feitasHoje = tarefas.filter(t => t.status === 'concluida' && t.dataConclusao === h).length;
+  const d7 = new Date(); d7.setDate(d7.getDate() + 7); const lim7 = mhISO(d7);
+  const obP = obrigs.filter(o => o.status !== 'concluida' && o.venc && (!clienteFoco || o.clienteId === clienteFoco));
+  const obVenc = obP.filter(o => o.venc < h).sort((a, b) => a.venc.localeCompare(b.venc));
+  const obProx = obP.filter(o => o.venc >= h && o.venc <= lim7).sort((a, b) => a.venc.localeCompare(b.venc));
+  const agora = new Date(), hr = agora.getHours(), sauda = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+  const dataExt = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const foco = venc.concat(hoje).slice(0, 10);
+  const linhaT = t => {
+    const atras = t.data < h, cli = hojeNomeCliente(t.clienteId);
+    return '<div class="hj-row" onclick="abrirDetalhesTarefa(\'' + t.id + '\')"><div class="hj-chk" title="Concluir" onclick="event.stopPropagation();toggleTarefa(\'' + t.id + '\')"></div><div class="hj-main"><div class="hj-t">' + propEsc(t.titulo || '') + '</div><div class="hj-m">' + (cli ? propEsc(cli) + ' · ' : '') + (t.tipo === 'pessoal' ? 'Pessoal' : 'Profissional') + (t.hora ? ' · ' + t.hora : '') + '</div></div>' +
+      (atras ? '<span class="hj-tag red">venceu ' + hojeDataBR(t.data) + '</span>' : (t.prioridade === 'urgente' ? '<span class="hj-tag amber">urgente</span>' : '')) + '</div>';
+  };
+  const linhaO = o => {
+    const atras = o.venc < h, cli = hojeNomeCliente(o.clienteId), dias = Math.round((new Date(o.venc + 'T12:00:00') - new Date(h + 'T12:00:00')) / 864e5);
+    return '<div class="hj-row" onclick="openObrigModal(\'' + o.id + '\')"><div class="hj-main"><div class="hj-t">' + propEsc(o.titulo || '') + '</div><div class="hj-m">' + (cli ? propEsc(cli) : 'Sem cliente') + ' · vence ' + hojeDataBR(o.venc) + '</div></div><span class="hj-tag ' + (atras ? 'red' : dias <= 2 ? 'amber' : '') + '">' + (atras ? 'vencida' : dias === 0 ? 'hoje' : 'em ' + dias + 'd') + '</span></div>';
+  };
+  const kpi = (cls, tit, val, sub, pg) => '<div class="hj-kpi ' + cls + '" onclick="showPage(\'' + pg + '\')"><small>' + tit + '</small><b>' + val + '</b><span>' + sub + '</span></div>';
+  root.innerHTML =
+    '<div class="hj-head"><div><div class="hj-title">' + sauda + ', <em>Edésio</em></div><div class="hj-sub">' + dataExt.charAt(0).toUpperCase() + dataExt.slice(1) + (clienteFoco ? ' · filtrado por cliente' : '') + ' <span id="hj-clima" onclick="carregarClima(1)" style="cursor:pointer" title="Clique para atualizar o clima"></span></div></div>' +
+    '<div class="hj-acts"><button class="btn btn-primary" onclick="openTarefaModal()">+ Tarefa</button><button class="btn btn-ghost" onclick="openObrigModal()">+ Obrigação</button><button class="btn btn-ghost" onclick="abrirRegistroManualModal()">Registrar horas</button><button class="btn btn-ghost" onclick="openClienteModal()">+ Cliente</button><button class="btn btn-ghost" onclick="cmdkAbrir()" title="Busca rápida">Buscar <span style="color:var(--text3);margin-left:4px">⌘K</span></button></div></div>' +
+    '<div class="hj-kpis">' + kpi(venc.length ? 'red' : '', 'Tarefas vencidas', venc.length, venc.length ? 'precisam de atenção' : 'nada atrasado', 'agenda') +
+      kpi('', 'Para hoje', hoje.length, feitasHoje + ' concluída' + (feitasHoje === 1 ? '' : 's') + ' hoje', 'agenda') +
+      kpi(obVenc.length ? 'red' : obProx.length ? 'amber' : '', 'Obrigações em 7 dias', obProx.length + obVenc.length, obVenc.length ? obVenc.length + ' já vencida' + (obVenc.length > 1 ? 's' : '') : 'nenhuma vencida', 'obrigacoes') +
+      kpi('green', 'Clientes ativos', DB.get('clientes').filter(c => c.status === 'ativo').length, 'cadastrados', 'clientes') + '</div>' +
+    '<div class="hj-grid"><div>' +
+      '<div class="hj-card"><div class="hj-ch"><span>Foco de hoje</span><a onclick="showPage(\'agenda\')">Abrir agenda →</a></div>' +
+        (foco.length ? foco.map(linhaT).join('') : '<div class="hj-empty">✓ Sem pendências para hoje</div>') +
+        ((venc.length + hoje.length) > foco.length ? '<div class="hj-row" onclick="showPage(\'agenda\')" style="justify-content:center;color:var(--accent);font-size:12.5px">Ver mais ' + (venc.length + hoje.length - foco.length) + ' na agenda</div>' : '') + '</div>' +
+    '</div><div>' +
+      '<div class="hj-card"><div class="hj-ch"><span>Próximos prazos</span><a onclick="showPage(\'obrigacoes\')">Obrigações →</a></div>' +
+        (obVenc.length + obProx.length ? obVenc.concat(obProx).slice(0, 7).map(linhaO).join('') : '<div class="hj-empty">Nenhum prazo nos próximos 7 dias</div>') + '</div>' +
+      '<div class="hj-card" id="hj-pessoal"><div class="hj-ch"><span>Hábitos e metas</span><a onclick="showPage(\'metas\')">Abrir →</a></div><div class="hj-empty">Carregando…</div></div>' +
+    '</div></div>';
+  hojePessoal();
+  hojeClima();
+}
+async function hojeClima() {
+  try { await carregarClima(); } catch (e) {}
+  const el = document.getElementById('hj-clima'); if (!el) return;
+  const t = document.getElementById('home-clima-temp'), ic = document.getElementById('home-clima-icone');
+  if (t && t.textContent && t.textContent !== '—') el.textContent = '· ' + (ic ? ic.textContent + ' ' : '') + t.textContent + ' · ' + CLIMA_LOCAL;
+}
+async function hojePessoal() {
+  const el = document.getElementById('hj-pessoal'); if (!el) return;
+  try { if (!MH.carregado) await mhCarregar(); } catch (e) {}
+  if (!MH.carregado || MH.erro) { el.querySelector('.hj-empty').textContent = 'Entre na conta para ver hábitos e metas.'; return; }
+  const h = today(), feitos = new Set(MH.regs.filter(r => r.feito && r.data === h).map(r => r.habito_id));
+  const hab = MH.habitos.map(x => '<div class="hj-row" onclick="mhToggle(\'' + x.id + '\',\'' + h + '\').then(hojePessoal)"><div class="hj-chk" style="' + (feitos.has(x.id) ? 'background:var(--green);border-color:var(--green)' : '') + '">' + (feitos.has(x.id) ? '✓' : '') + '</div><div class="hj-main"><div class="hj-t">' + propEsc(x.nome) + '</div></div></div>').join('');
+  const metas = MH.metas.filter(m => m.status === 'ativa').slice(0, 3).map(m => { const alvo = Number(m.valor_alvo) || 0, pct = alvo ? Math.min(100, Math.round(Number(m.valor_atual) / alvo * 100)) : 0;
+    return '<div class="hj-row" onclick="showPage(\'metas\');mhAba(\'metas\')"><div class="hj-main"><div class="hj-t">' + propEsc(m.titulo) + '</div><div class="hj-bar"><i style="width:' + pct + '%"></i></div></div><span class="hj-tag">' + pct + '%</span></div>'; }).join('');
+  const corpo = (hab || '') + (metas || '');
+  el.innerHTML = '<div class="hj-ch"><span>Hábitos e metas</span><a onclick="showPage(\'metas\')">Abrir →</a></div>' + (corpo || '<div class="hj-empty">Nenhum hábito ou meta ainda</div>');
+}
+
+/* ── Busca rápida (Cmd/Ctrl + K) ── */
+const CK = { itens: [], sel: 0 };
+function cmdkAbrir() { const m = document.getElementById('cmdk'); m.classList.add('open'); const i = document.getElementById('cmdk-in'); i.value = ''; cmdkBuscar(''); setTimeout(() => i.focus(), 30); }
+function cmdkFechar() { document.getElementById('cmdk').classList.remove('open'); }
+function cmdkNorm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function cmdkBuscar(q) {
+  const n = cmdkNorm(q).trim(), g = [];
+  const acoes = [['Nova tarefa', 'Agenda', () => openTarefaModal()], ['Nova obrigação', 'Obrigações', () => openObrigModal()], ['Registrar horas', 'Tempo', () => abrirRegistroManualModal()], ['Novo cliente', 'Cadastro', () => openClienteModal()]];
+  const telas = Object.keys(PAGE_CONFIG).map(k => [PAGE_CONFIG[k].title, 'Ir para a tela', () => showPage(k)]);
+  const casa = (t, extra) => !n || cmdkNorm(t + ' ' + (extra || '')).includes(n);
+  const A = acoes.filter(a => casa(a[0])).map(a => ({ t: '＋ ' + a[0], s: a[1], f: a[2] })), T = telas.filter(a => casa(a[0])).map(a => ({ t: a[0], s: a[1], f: a[2] }));
+  if (A.length) g.push(['Ações', A]); if (T.length) g.push(['Telas', T]);
+  if (n.length >= 2) {
+    const C = DB.get('clientes').filter(c => casa(c.nome, c.codigo)).slice(0, 6).map(c => ({ t: c.nome, s: 'Cliente ' + (c.codigo || ''), f: () => openClienteModal(c.id) }));
+    const K = DB.get('tarefas').filter(t => t.status !== 'concluida' && casa(t.titulo)).slice(0, 6).map(t => ({ t: t.titulo, s: 'Tarefa' + (t.data ? ' · ' + hojeDataBR(t.data) : ''), f: () => abrirDetalhesTarefa(t.id) }));
+    const O = DB.get('obrigacoes').filter(o => o.status !== 'concluida' && casa(o.titulo)).slice(0, 5).map(o => ({ t: o.titulo, s: 'Obrigação' + (o.venc ? ' · ' + hojeDataBR(o.venc) : ''), f: () => openObrigModal(o.id) }));
+    if (C.length) g.push(['Clientes', C]); if (K.length) g.push(['Tarefas', K]); if (O.length) g.push(['Obrigações', O]);
+  }
+  CK.itens = []; let html = '';
+  g.forEach(([nome, lista]) => { html += '<div class="ck-g">' + nome + '</div>'; lista.forEach(i => { html += '<div class="ck-i" data-i="' + CK.itens.length + '" onclick="cmdkIr(' + CK.itens.length + ')">' + propEsc(i.t) + '<small>' + propEsc(i.s) + '</small></div>'; CK.itens.push(i); }); });
+  CK.sel = 0; document.getElementById('cmdk-res').innerHTML = html || '<div class="hj-empty">Nada encontrado</div>'; cmdkMarca();
+}
+function cmdkMarca() { document.querySelectorAll('#cmdk-res .ck-i').forEach(e => e.classList.toggle('sel', +e.dataset.i === CK.sel)); const e = document.querySelector('#cmdk-res .ck-i.sel'); if (e) e.scrollIntoView({ block: 'nearest' }); }
+function cmdkIr(i) { const it = CK.itens[i]; if (!it) return; cmdkFechar(); setTimeout(() => it.f(), 40); }
+function cmdkTecla(e) {
+  if (e.key === 'ArrowDown') { e.preventDefault(); CK.sel = Math.min(CK.itens.length - 1, CK.sel + 1); cmdkMarca(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); CK.sel = Math.max(0, CK.sel - 1); cmdkMarca(); }
+  else if (e.key === 'Enter') { e.preventDefault(); cmdkIr(CK.sel); }
+  else if (e.key === 'Escape') cmdkFechar();
+}
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdkAbrir(); } });
 
 function renderAll() {
   const active = document.querySelector('.page.active');
@@ -9766,7 +9921,33 @@ function renderNoticias(itens, ts, offline) {
 }
 
 /* ── Clima — São Paulo (CEP 03136-010, Vila Prudente) via Open-Meteo, sem chave ── */
-const CLIMA_LAT = -23.5745, CLIMA_LON = -46.5825, CLIMA_LOCAL = 'Vila Prudente, São Paulo - SP';
+let CLIMA_LAT = -23.5745, CLIMA_LON = -46.5825, CLIMA_LOCAL = 'Vila Prudente, São Paulo - SP';   // padrão (usado se a localização não for permitida)
+let CLIMA_GEO_TENTADO = false;
+// Usa a localização atual do aparelho (o navegador pede permissão). Guarda por 6h; se negar/falhar, mantém o local padrão.
+let CLIMA_GEO_P = null;
+function climaDefinirLocal() {
+  if (CLIMA_GEO_P) return CLIMA_GEO_P;   // chamadas simultâneas esperam a mesma resposta de localização
+  CLIMA_GEO_P = new Promise(resolve => {
+    try {
+      const salvo = JSON.parse(localStorage.getItem('gw_clima_loc') || 'null');
+      if (salvo && Date.now() - salvo.ts < 6 * 3600 * 1000) { CLIMA_LAT = salvo.lat; CLIMA_LON = salvo.lon; CLIMA_LOCAL = salvo.nome; return resolve(); }
+    } catch (e) {}
+    if (CLIMA_GEO_TENTADO || !navigator.geolocation) return resolve();
+    CLIMA_GEO_TENTADO = true;
+    navigator.geolocation.getCurrentPosition(async pos => {
+      const lat = +pos.coords.latitude.toFixed(4), lon = +pos.coords.longitude.toFixed(4);
+      let nome = 'Sua localização';
+      try {
+        const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=pt`);
+        if (r.ok) { const g = await r.json(); const cid = g.city || g.locality || '', uf = g.principalSubdivisionCode ? String(g.principalSubdivisionCode).split('-').pop() : ''; if (cid) nome = cid + (uf ? ' - ' + uf : ''); }
+      } catch (e) {}
+      CLIMA_LAT = lat; CLIMA_LON = lon; CLIMA_LOCAL = nome;
+      try { localStorage.setItem('gw_clima_loc', JSON.stringify({ ts: Date.now(), lat, lon, nome })); localStorage.removeItem('gw_clima_cache'); } catch (e) {}
+      resolve();
+    }, () => resolve(), { enableHighAccuracy: false, timeout: 8000, maximumAge: 30 * 60 * 1000 });
+  });
+  return CLIMA_GEO_P;
+}
 const CLIMA_ICONES = {
   0:'☀️', 1:'🌤️', 2:'⛅', 3:'☁️', 45:'🌫️', 48:'🌫️',
   51:'🌦️', 53:'🌦️', 55:'🌦️', 56:'🌧️', 57:'🌧️',
@@ -9786,23 +9967,24 @@ const CLIMA_DESCRICOES = {
   95:'Trovoadas', 96:'Trovoadas com granizo', 99:'Trovoadas com granizo forte'
 };
 async function carregarClima(tentativa) {
+  await climaDefinirLocal();
   const localEl = document.getElementById('home-clima-local');
   if (localEl) localEl.textContent = CLIMA_LOCAL;
   const CACHE_MIN = 30;
   let cache = null;
   try { cache = JSON.parse(localStorage.getItem('gw_clima_cache') || 'null'); } catch (e) {}
   const agoraMs = Date.now();
-  if (!tentativa && cache && (agoraMs - cache.ts) < CACHE_MIN * 60 * 1000) { renderClima(cache.dados); return; }
+  if (!tentativa && cache && cache.loc === CLIMA_LAT + ',' + CLIMA_LON && (agoraMs - cache.ts) < CACHE_MIN * 60 * 1000) { renderClima(cache.dados); return; }
   try {
     const params = 'current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,is_day'
       + '&hourly=precipitation_probability'
       + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum'
-      + '&timezone=America%2FSao_Paulo&forecast_days=1';
+      + '&timezone=auto&forecast_days=1';
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CLIMA_LAT}&longitude=${CLIMA_LON}&${params}`);
     if (!r.ok) throw new Error(`serviço de clima respondeu ${r.status}`);
     const data = await r.json();
     if (!data.current) throw new Error('resposta inválida do serviço de clima');
-    localStorage.setItem('gw_clima_cache', JSON.stringify({ ts: agoraMs, dados: data }));
+    localStorage.setItem('gw_clima_cache', JSON.stringify({ ts: agoraMs, loc: CLIMA_LAT + ',' + CLIMA_LON, dados: data }));
     renderClima(data);
   } catch (e) {
     console.error('Erro ao buscar clima:', e.message);
@@ -10078,6 +10260,10 @@ function renderGuia() {
 
 
 function renderDashboard() {
+  if (INI.aba === 'hoje') { hojeRender(); return; }
+  renderDashboardLegado();
+}
+function renderDashboardLegado() {
   atualizarRelogioHome();
   carregarClima();
   carregarCotacoes();
