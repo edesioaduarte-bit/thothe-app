@@ -753,6 +753,7 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
         <input type="file" id="import-file-input" accept=".json" style="display:none" onchange="handleImportFile(event)">
         <button onclick="document.getElementById('import-file-input').click()" class="btn btn-ghost btn-sm" title="Importar dados do sistema antigo"><i class="ti ti-upload"></i></button>
         <button onclick="exportarBackup()" class="btn btn-ghost btn-sm" title="Baixar backup dos seus dados (JSON)"><i class="ti ti-download"></i></button>
+        <button class="btn btn-ghost btn-sm" id="btn-avisos" onclick="avisosAbrir()" title="Avisos do dia" style="position:relative"><i class="ti ti-bell"></i><span id="avisos-n" style="display:none;position:absolute;top:-5px;right:-5px;background:var(--red);color:#fff;border-radius:99px;font-size:9px;font-weight:700;padding:1px 5px;line-height:1.3"></span></button>
         <span id="sync-badge" onclick="sincronizarAgora()" style="font-size:11px;cursor:pointer;padding:6px 10px;border-radius:99px;background:var(--surface3);display:inline-flex;align-items:center;gap:5px"><i class="ti ti-cloud"></i></span>
         <button onclick="configurarSupabase()" class="btn btn-ghost btn-sm" title="Configurar nuvem"><i class="ti ti-settings"></i></button>
         <button onclick="toggleTheme()" class="btn btn-ghost btn-sm" id="btn-theme-toggle" title="Alternar tema claro/escuro"><i class="ti ti-moon" id="theme-toggle-icon"></i></button>
@@ -1414,6 +1415,7 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
           <div style="display:flex;gap:6px">
             <button class="btn btn-sm" id="mh-aba-habitos" onclick="mhAba('habitos')">🔁 Hábitos</button>
             <button class="btn btn-sm" id="mh-aba-metas" onclick="mhAba('metas')">🎯 Metas</button>
+            <button class="btn btn-sm" id="mh-aba-relatorio" onclick="mhAba('relatorio')">📊 Relatório</button>
           </div>
           <select class="form-control" id="mh-escopo" onchange="mhFiltro(this.value)" style="width:auto;padding:6px 10px">
             <option value="todos">Pessoal + Profissional</option><option value="pessoal">Só pessoal</option><option value="profissional">Só profissional</option>
@@ -2273,6 +2275,13 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-avisos">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><span class="modal-title">🔔 Avisos do dia</span><button class="modal-close" onclick="closeModal('modal-avisos')">×</button></div>
+    <div class="modal-body" id="avisos-corpo" style="max-height:62vh;overflow:auto"></div>
+    <div class="modal-footer"><span id="avisos-notif" style="flex:1"></span><button class="btn btn-ghost" onclick="closeModal('modal-avisos')">Fechar</button></div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-mh">
   <div class="modal" style="max-width:440px">
     <div class="modal-header"><span class="modal-title" id="mh-modal-titulo">Novo</span><button class="modal-close" onclick="closeModal('modal-mh')">×</button></div>
@@ -3398,9 +3407,11 @@ async function mhRender() {
   const corpo = document.getElementById('mh-corpo'); if (!corpo) return;
   document.getElementById('mh-aba-habitos').className = 'btn btn-sm ' + (MH.aba === 'habitos' ? 'btn-primary' : 'btn-ghost');
   document.getElementById('mh-aba-metas').className = 'btn btn-sm ' + (MH.aba === 'metas' ? 'btn-primary' : 'btn-ghost');
+  document.getElementById('mh-aba-relatorio').className = 'btn btn-sm ' + (MH.aba === 'relatorio' ? 'btn-primary' : 'btn-ghost');
   document.getElementById('mh-escopo').value = MH.escopo;
   if (!MH.carregado) { corpo.innerHTML = '<div class="card"><div class="card-body" style="color:var(--text3)">Carregando…</div></div>'; await mhCarregar(); }
   if (MH.erro) { corpo.innerHTML = '<div class="card"><div class="card-body"><b>⚠️ Não foi possível carregar.</b><div style="font-size:12.5px;color:var(--text2);margin-top:6px">' + propEsc(MH.erro) + '</div><button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="MH.carregado=false;mhRender()">Tentar de novo</button></div></div>'; return; }
+  if (MH.aba === 'relatorio') { corpo.innerHTML = '<div class="card"><div class="card-body" style="color:var(--text3)">Montando relatório…</div></div>'; corpo.innerHTML = await mhHtmlRelatorio(); return; }
   corpo.innerHTML = MH.aba === 'habitos' ? mhHtmlHabitos() : mhHtmlMetas();
 }
 function mhAba(a) { MH.aba = a; mhRender(); }
@@ -3496,6 +3507,160 @@ async function mhSalvar() {
     closeModal('modal-mh'); mhRender();
   } catch (e) { er.textContent = 'Não foi possível salvar: ' + e.message; er.style.display = ''; }
   btn.disabled = false;
+}
+
+/* ══════════════════════════════════════════════════════
+   FILA DA MUSE/MCP → APP, AVISOS E RELATÓRIO
+   A Muse (via MCP) não escreve no bloco de tarefas: ela grava "pedidos" em thothe_comandos e o app os aplica aqui.
+   ══════════════════════════════════════════════════════ */
+function mhIniciarServicos() {
+  if (window.__mhServicos) return; window.__mhServicos = true;
+  try { avisosAtualizar(); setInterval(avisosAtualizar, 300000); } catch (e) {}
+  if (window.__offline || !SUPA_URL || !SUPA_KEY) return;
+  mhFilaProcessar(); setInterval(mhFilaProcessar, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) mhFilaProcessar(); });
+}
+async function mhFilaProcessar() {
+  if (MH.filaRodando) return; MH.filaRodando = true;
+  try {
+    const cmds = await mhReq('thothe_comandos?status=eq.pendente&select=*&order=criado_em.asc&limit=20');
+    if (!cmds || !cmds.length) return;
+    let aplicados = 0;
+    for (const c of cmds) {
+      let st = 'aplicado', res = '';
+      try {
+        const tarefas = DB.get('tarefas'), p = c.payload || {};
+        if (c.tipo === 'criar_tarefa') {
+          if (tarefas.some(t => t.comandoId === c.id)) { res = 'já existia'; st = 'ignorado'; }
+          else {
+            const titulo = String(p.titulo || '').trim().slice(0, 200);
+            if (!titulo) { st = 'erro'; res = 'título vazio'; }
+            else {
+              tarefas.push({ id: DB.id(), tipo: p.tipo === 'pessoal' ? 'pessoal' : 'profissional', origemMuse: true, comandoId: c.id, titulo, clienteId: '',
+                data: /^\d{4}-\d{2}-\d{2}$/.test(p.data || '') ? p.data : today(), hora: /^\d{2}:\d{2}$/.test(p.hora || '') ? p.hora : '',
+                prioridade: p.prioridade === 'alta' ? 'urgente' : 'normal', recorrencia: '', comentarios: 'Criada pela Muse', status: 'pendente', horaCriacao: horaAgora(), etapas: [] });
+              DB.set('tarefas', tarefas); res = 'tarefa criada'; aplicados++;
+            }
+          }
+        } else if (c.tipo === 'concluir_tarefa') {
+          const t = tarefas.find(x => x.id === p.tarefa_id);
+          if (!t) { st = 'erro'; res = 'tarefa não encontrada no app'; }
+          else if (t.status === 'concluida') { st = 'ignorado'; res = 'já estava concluída'; }
+          else {
+            t.status = 'concluida'; (t.etapas || []).forEach(e => { e.done = true; });
+            const ag = new Date(); t.horaConclusao = String(ag.getHours()).padStart(2, '0') + ':' + String(ag.getMinutes()).padStart(2, '0'); t.dataConclusao = today();
+            try { emailPosConclusao(tarefas, t); } catch (e) {}
+            DB.set('tarefas', tarefas); res = 'concluída'; aplicados++;
+          }
+        } else { st = 'ignorado'; res = 'tipo desconhecido'; }
+      } catch (e) { st = 'erro'; res = String(e.message || e).slice(0, 200); }
+      await mhReq('thothe_comandos?id=eq.' + c.id, { method: 'PATCH', body: { status: st, aplicado_em: new Date().toISOString(), resultado: res } });
+    }
+    if (aplicados) { renderAll(); toast('🤖 Muse: ' + aplicados + ' pedido' + (aplicados > 1 ? 's' : '') + ' aplicado' + (aplicados > 1 ? 's' : '')); avisosAtualizar(); }
+  } catch (e) { /* sem login/internet: tenta de novo no próximo ciclo */ } finally { MH.filaRodando = false; }
+}
+
+/* ---- Avisos ---- */
+function avisosCalcular() {
+  const h = today(), tarefas = DB.get('tarefas'), obrigs = DB.get('obrigacoes');
+  const d = new Date(); d.setDate(d.getDate() + 3); const lim3 = mhISO(d);
+  const d7 = new Date(); d7.setDate(d7.getDate() + 7); const lim7 = mhISO(d7);
+  const pend = tarefas.filter(t => t.status !== 'concluida');
+  const r = {
+    atrasadas: pend.filter(t => t.data && t.data < h),
+    hoje: pend.filter(t => t.data === h),
+    obrAtrasadas: obrigs.filter(o => o.status !== 'concluida' && o.venc && o.venc < h),
+    obrProximas: obrigs.filter(o => o.status !== 'concluida' && o.venc && o.venc >= h && o.venc <= lim3),
+    habitos: null, metas: null,
+  };
+  if (MH.carregado && !MH.erro) {
+    const feitos = new Set(MH.regs.filter(x => x.feito && x.data === h).map(x => x.habito_id));
+    r.habitos = MH.habitos.filter(x => !feitos.has(x.id));
+    r.metas = MH.metas.filter(m => m.status === 'ativa' && m.prazo && m.prazo <= lim7);
+  }
+  r.total = r.hoje.length + r.obrAtrasadas.length + r.obrProximas.length + (r.habitos ? r.habitos.length : 0) + (r.metas ? r.metas.length : 0) + (r.atrasadas.length ? 1 : 0);
+  return r;
+}
+async function avisosAtualizar() {
+  try { if (!window.__offline && SUPA_URL && SUPA_KEY) await mhCarregar(); } catch (e) {}
+  const a = avisosCalcular(), el = document.getElementById('avisos-n');
+  if (el) { el.textContent = a.total > 99 ? '99+' : a.total; el.style.display = a.total ? '' : 'none'; }
+  try {
+    if ('Notification' in window && Notification.permission === 'granted' && a.total) {
+      const ult = Number(localStorage.getItem('gw_aviso_ultimo') || 0);
+      if (Date.now() - ult > 4 * 3600 * 1000) {
+        localStorage.setItem('gw_aviso_ultimo', String(Date.now()));
+        new Notification('ThoThe — avisos do dia', { body: avisosResumo(a) });
+      }
+    }
+  } catch (e) {}
+}
+function avisosResumo(a) {
+  const p = [];
+  if (a.hoje.length) p.push(a.hoje.length + ' tarefa(s) para hoje');
+  if (a.atrasadas.length) p.push(a.atrasadas.length + ' atrasada(s)');
+  const o = a.obrAtrasadas.length + a.obrProximas.length; if (o) p.push(o + ' obrigação(ões) vencendo');
+  if (a.habitos && a.habitos.length) p.push(a.habitos.length + ' hábito(s) de hoje');
+  if (a.metas && a.metas.length) p.push(a.metas.length + ' meta(s) com prazo próximo');
+  return p.join(' · ') || 'Tudo em dia.';
+}
+function avisosAbrir() {
+  const a = avisosCalcular();
+  const lin = (cor, txt, pg) => '<div onclick="closeModal(\'modal-avisos\');showPage(\'' + pg + '\')" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--surface3);margin-bottom:8px"><span style="width:8px;height:8px;border-radius:50%;background:' + cor + '"></span><span style="font-size:13px">' + txt + '</span></div>';
+  let h = '';
+  if (a.hoje.length) h += lin('var(--orange,#fb923c)', '<b>' + a.hoje.length + '</b> tarefa' + (a.hoje.length > 1 ? 's' : '') + ' para hoje', 'agenda');
+  if (a.atrasadas.length) h += lin('var(--red)', '<b>' + a.atrasadas.length + '</b> tarefa' + (a.atrasadas.length > 1 ? 's' : '') + ' atrasada' + (a.atrasadas.length > 1 ? 's' : ''), 'agenda');
+  if (a.obrAtrasadas.length) h += lin('var(--red)', '<b>' + a.obrAtrasadas.length + '</b> obrigaç' + (a.obrAtrasadas.length > 1 ? 'ões vencidas' : 'ão vencida'), 'obrigacoes');
+  if (a.obrProximas.length) h += lin('var(--amber)', '<b>' + a.obrProximas.length + '</b> obrigaç' + (a.obrProximas.length > 1 ? 'ões vencem' : 'ão vence') + ' em até 3 dias', 'obrigacoes');
+  if (a.habitos && a.habitos.length) h += lin('var(--green)', 'Hábitos de hoje pendentes: <b>' + a.habitos.map(x => propEsc(x.nome)).join(', ') + '</b>', 'metas');
+  if (a.metas && a.metas.length) h += lin('var(--blue,#60a5fa)', '<b>' + a.metas.length + '</b> meta' + (a.metas.length > 1 ? 's' : '') + ' com prazo em até 7 dias', 'metas');
+  if (a.habitos === null) h += '<div style="font-size:11.5px;color:var(--text3);margin:6px 2px">Hábitos e metas aparecem aqui quando o sistema estiver online e logado.</div>';
+  document.getElementById('avisos-corpo').innerHTML = h || '<div style="padding:18px;text-align:center;color:var(--text3)">✅ Tudo em dia.</div>';
+  const n = document.getElementById('avisos-notif');
+  if ('Notification' in window) {
+    n.innerHTML = Notification.permission === 'granted' ? '<span style="font-size:11.5px;color:var(--green)">🔔 Avisos do navegador ativados (só enquanto o sistema estiver aberto)</span>'
+      : Notification.permission === 'denied' ? '<span style="font-size:11.5px;color:var(--text3)">Avisos do navegador bloqueados nas configurações do site</span>'
+      : '<button class="btn btn-ghost btn-sm" onclick="avisosPedirPermissao()">🔔 Ativar avisos do navegador</button>';
+  } else n.innerHTML = '';
+  openModal('modal-avisos');
+}
+function avisosPedirPermissao() { try { Notification.requestPermission().then(() => avisosAbrir()); } catch (e) {} }
+
+/* ---- Relatório (aba em Metas e Hábitos) ---- */
+function mhBarras(dados, cor) {
+  const w = 460, h = 150, pad = 26, max = Math.max(1, ...dados.map(d => d.v)), bw = (w - pad * 2) / dados.length;
+  const bars = dados.map((d, i) => { const bh = Math.round((h - 44) * d.v / max), x = pad + i * bw + bw * 0.15;
+    return '<rect x="' + x + '" y="' + (h - 22 - bh) + '" width="' + (bw * 0.7) + '" height="' + bh + '" rx="4" fill="' + cor + '"/>' +
+      '<text x="' + (x + bw * 0.35) + '" y="' + (h - 24 - bh) + '" font-size="10" text-anchor="middle" fill="currentColor">' + (d.v || '') + '</text>' +
+      '<text x="' + (x + bw * 0.35) + '" y="' + (h - 7) + '" font-size="9" text-anchor="middle" fill="currentColor" opacity=".6">' + d.r + '</text>'; }).join('');
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;max-width:560px;color:var(--text2)">' + bars + '</svg>';
+}
+async function mhHtmlRelatorio() {
+  const dias = MH.relDias || 7, hoje = new Date(), ini = new Date(); ini.setDate(ini.getDate() - (dias - 1));
+  const isoIni = mhISO(ini), isoHoje = mhISO(hoje);
+  const tarefas = DB.get('tarefas').filter(t => MH.escopo === 'todos' || (t.tipo || 'profissional') === MH.escopo);
+  const concl = tarefas.filter(t => t.status === 'concluida' && (t.dataConclusao || t.data) >= isoIni && (t.dataConclusao || t.data) <= isoHoje);
+  const porDia = []; for (let i = dias - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = mhISO(d);
+    porDia.push({ r: dias <= 7 ? ['D','S','T','Q','Q','S','S'][d.getDay()] : String(d.getDate()), v: concl.filter(t => (t.dataConclusao || t.data) === k).length }); }
+  const hab = MH.habitos.filter(x => MH.escopo === 'todos' || x.escopo === MH.escopo);
+  const feitos = new Set(MH.regs.filter(r => r.feito && r.data >= isoIni && r.data <= isoHoje).map(r => r.habito_id + '|' + r.data));
+  const linhasHab = hab.map(x => { let n = 0; for (let i = 0; i < dias; i++) { const d = new Date(); d.setDate(d.getDate() - i); if (feitos.has(x.id + '|' + mhISO(d))) n++; }
+    const pct = Math.round(n / dias * 100); return '<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><div style="width:150px;font-size:12.5px">' + propEsc(x.nome) + '</div><div style="flex:1;height:8px;border-radius:99px;background:var(--bg3,#2a2a2a);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--green)"></div></div><div style="width:84px;font-size:11.5px;color:var(--text3);text-align:right">' + n + '/' + dias + ' · ' + pct + '%</div></div>'; }).join('') || '<div style="color:var(--text3);font-size:12.5px">Nenhum hábito.</div>';
+  const totalHab = hab.length * dias, feitosTotal = hab.reduce((a, x) => { let n = 0; for (let i = 0; i < dias; i++) { const d = new Date(); d.setDate(d.getDate() - i); if (feitos.has(x.id + '|' + mhISO(d))) n++; } return a + n; }, 0);
+  const metas = MH.metas.filter(m => (MH.escopo === 'todos' || m.escopo === MH.escopo) && m.status !== 'arquivada');
+  const linhasMetas = metas.map(m => { const alvo = Number(m.valor_alvo) || 0, pct = m.status === 'concluida' ? 100 : (alvo ? Math.min(100, Math.round(Number(m.valor_atual) / alvo * 100)) : 0);
+    return '<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><div style="width:150px;font-size:12.5px">' + (m.status === 'concluida' ? '✅ ' : '') + propEsc(m.titulo) + '</div><div style="flex:1;height:8px;border-radius:99px;background:var(--bg3,#2a2a2a);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--orange,#fb923c)"></div></div><div style="width:84px;font-size:11.5px;color:var(--text3);text-align:right">' + pct + '%</div></div>'; }).join('') || '<div style="color:var(--text3);font-size:12.5px">Nenhuma meta.</div>';
+  let atividades = [];
+  try { atividades = await mhReq('thothe_atividades?data=gte.' + isoIni + '&select=escopo,descricao,data,duracao_min,origem&order=data.desc,criado_em.desc&limit=12'); } catch (e) {}
+  atividades = (atividades || []).filter(x => MH.escopo === 'todos' || x.escopo === MH.escopo);
+  const minutos = atividades.reduce((a, x) => a + (x.duracao_min || 0), 0);
+  const kpi = (t, v, c) => '<div class="card" style="flex:1;min-width:130px"><div class="card-body" style="padding:14px 16px"><div style="font-size:11px;color:var(--text3)">' + t + '</div><div style="font-size:24px;font-weight:700;color:' + c + '">' + v + '</div></div></div>';
+  return '<div style="display:flex;gap:6px;margin-bottom:12px"><button class="btn btn-sm ' + (dias === 7 ? 'btn-primary' : 'btn-ghost') + '" onclick="MH.relDias=7;mhRender()">Últimos 7 dias</button><button class="btn btn-sm ' + (dias === 30 ? 'btn-primary' : 'btn-ghost') + '" onclick="MH.relDias=30;mhRender()">Últimos 30 dias</button></div>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">' + kpi('Tarefas concluídas', concl.length, 'var(--green)') + kpi('Hábitos cumpridos', totalHab ? Math.round(feitosTotal / totalHab * 100) + '%' : '—', 'var(--orange,#fb923c)') + kpi('Metas ativas', metas.filter(m => m.status === 'ativa').length, 'var(--blue,#60a5fa)') + kpi('Atividades (diário)', atividades.length + (minutos ? ' · ' + Math.round(minutos / 6) / 10 + ' h' : ''), 'var(--purple,#c084fc)') + '</div>'
+    + '<div class="card" style="margin-bottom:12px"><div class="card-body"><div style="font-weight:600;margin-bottom:8px">Tarefas concluídas por dia</div>' + mhBarras(porDia, 'var(--green)') + '</div></div>'
+    + '<div class="card" style="margin-bottom:12px"><div class="card-body"><div style="font-weight:600;margin-bottom:6px">Hábitos</div>' + linhasHab + '</div></div>'
+    + '<div class="card" style="margin-bottom:12px"><div class="card-body"><div style="font-weight:600;margin-bottom:6px">Metas</div>' + linhasMetas + '</div></div>'
+    + '<div class="card"><div class="card-body"><div style="font-weight:600;margin-bottom:6px">Atividades registradas (diário)</div>' + (atividades.length ? atividades.map(x => '<div style="font-size:12.5px;margin:5px 0">' + x.data.split('-').reverse().join('/') + ' · ' + propEsc(x.descricao) + (x.duracao_min ? ' <span style="color:var(--text3)">(' + x.duracao_min + ' min)</span>' : '') + ' ' + mhBadge(x.escopo) + (x.origem === 'mcp' ? ' <span style="font-size:10px;color:var(--text3)">via Muse</span>' : '') + '</div>').join('') : '<div style="color:var(--text3);font-size:12.5px">Nada registrado no período.</div>') + '</div></div>';
 }
 
 function renderAll() {
@@ -9777,6 +9942,7 @@ function startApp() {
   agendarBoasVindas();
   if (getTimersAtivos().length) iniciarLoopTimer();
   verificarSincronia();
+  try { setTimeout(mhIniciarServicos, 5000); } catch (e) {}
   if (window.__offline) {
     const b = document.getElementById('sync-badge'); if (b) { b.innerHTML = '<i class="ti ti-cloud-off"></i> Offline'; b.style.color = 'var(--red)'; }
     gerarCodigosClientes(true); limparTarefasAcordar(); arquivarPessoal(); migrarObrigFechamentoRecorrente(); migrarObrigEtapasV1(); migrarEtapasExecucaoPropostas(); importarEmailsOutlookV1(); gerarObrigacoesDoMes(false); gerarOcorrenciasRecorrentesFuturas();
