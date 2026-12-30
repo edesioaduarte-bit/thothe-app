@@ -888,6 +888,23 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
 .qd-a { display:flex; gap:6px; margin-top:8px; }
 .qd-vazio { font-size:12px; color:var(--text3); text-align:center; padding:18px 6px; }
 @media (max-width:900px) { .qd-board { grid-template-columns:repeat(5,80vw); } }
+
+/* ── Onda 3: Obrigações e Fechamento ── */
+.ob-resumo{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.ob-kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:4px}
+.ob-kpi span{font-size:11.5px;color:var(--text3);font-weight:500}
+.ob-kpi b{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.ob-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.ob-perigo{color:var(--text3)!important}.ob-perigo:hover{color:var(--red)!important;border-color:var(--red)!important}
+#obrigacoes-tbody tr.ob-atr{background:transparent!important;box-shadow:inset 3px 0 0 var(--red)}
+#obrigacoes-tbody td{padding-top:10px;padding-bottom:10px;vertical-align:middle}
+#obrigacoes-tbody .btn-danger{background:transparent;border-color:transparent;color:var(--text3)}
+#obrigacoes-tbody .btn-danger:hover{color:var(--red);background:var(--red-l)}
+#fech-resumo{gap:12px}
+#fech-resumo .metric-card{padding:12px 16px}
+#fech-resumo .metric-value{font-size:22px}
+@media(max-width:700px){.ob-resumo{grid-template-columns:repeat(2,1fr)}.ob-bar input{max-width:100%!important;flex:1}}
+
 </style>
 </head>
 <body>
@@ -1282,10 +1299,19 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
 
       <!-- ══════════ OBRIGAÇÕES ══════════ -->
       <div class="page" id="page-obrigacoes">
-        <div style="display:flex;gap:10px;margin-bottom:18px;align-items:center;flex-wrap:wrap">
-          <button class="btn btn-ghost" style="margin-left:auto" onclick="puxarVencidasParaHoje()" title="Move todas as obrigações e tarefas vencidas e não concluídas para hoje">⏩ Puxar vencidas p/ hoje</button>
-          <button class="btn btn-danger" onclick="excluirTodasObrigacoes()">🗑️ Excluir todas</button>
-          <button class="btn btn-primary" onclick="openObrigModal()">+ Nova obrigação</button>
+        <div id="obrig-resumo" class="ob-resumo"></div>
+        <div class="ob-bar">
+          <div class="seg" id="obrig-seg">
+            <button class="seg-b" data-f="todas" onclick="setObrigFiltro('todas')">Todas</button>
+            <button class="seg-b" data-f="pendentes" onclick="setObrigFiltro('pendentes')">Pendentes</button>
+            <button class="seg-b" data-f="atrasadas" onclick="setObrigFiltro('atrasadas')">Atrasadas</button>
+            <button class="seg-b" data-f="concluidas" onclick="setObrigFiltro('concluidas')">Concluídas</button>
+          </div>
+          <input class="form-control" id="obrig-busca" placeholder="Buscar obrigação ou cliente…" autocomplete="off" oninput="obrigBuscaTxt=this.value;renderObrigacoes()" style="max-width:260px">
+          <span style="flex:1"></span>
+          <button class="btn btn-ghost btn-sm" onclick="puxarVencidasParaHoje()" title="Move todas as obrigações e tarefas vencidas e não concluídas para hoje">⏩ Puxar vencidas p/ hoje</button>
+          <button class="btn btn-ghost btn-sm ob-perigo" onclick="excluirTodasObrigacoes()" title="Ação irreversível: pede confirmação">🗑️ Excluir todas</button>
+          <button class="btn btn-primary btn-sm" onclick="openObrigModal()">+ Nova obrigação</button>
         </div>
         <div id="obrig-bulk-bar" style="display:none;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:10px 14px;border:1px solid var(--accent);border-radius:10px;background:var(--surface3)">
           <span id="obrig-bulk-qtd" style="font-size:12.5px;font-weight:600"></span>
@@ -6851,6 +6877,7 @@ function renderRelatorioResumo() {
    OBRIGAÇÕES
    ══════════════════════════════════════════════════════ */
 let obrigFiltro = 'todas';
+let obrigBuscaTxt = '';
 
 function setObrigFiltro(f) {
   obrigFiltro = f;
@@ -7199,10 +7226,28 @@ function agendarObrigacoesSelecionadas() {
 function mesBaseFechamento() { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
 let fechMesAtual = mesBaseFechamento();
 
+function obrigRenderResumo() {
+  const todas = DB.get('obrigacoes').filter(o => focoOk(o.clienteId));
+  const h = today(), feita = o => o.status==='concluida';
+  const atr = todas.filter(o => !feita(o) && o.venc && o.venc < h).length;
+  const hoje = todas.filter(o => !feita(o) && o.venc === h).length;
+  const sem = todas.filter(o => { if (feita(o) || !o.venc || o.venc <= h) return false; const d = (new Date(o.venc+'T12:00:00') - new Date(h+'T12:00:00'))/864e5; return d <= 7; }).length;
+  const ok = todas.filter(feita).length;
+  const el = document.getElementById('obrig-resumo');
+  if (el) el.innerHTML = [['Atrasadas',atr,atr?'var(--red)':''],['Para hoje',hoje,''],['Próximos 7 dias',sem,''],['Concluídas',ok,'var(--green)']]
+    .map(([l,n,c]) => `<div class="ob-kpi"><span>${l}</span><b style="${c?'color:'+c:''}">${n}</b></div>`).join('');
+  document.querySelectorAll('#obrig-seg button').forEach(b => b.classList.toggle('on', b.dataset.f === obrigFiltro));
+}
 function renderObrigacoes() {
   let obrigacoes = DB.get('obrigacoes').filter(o => focoOk(o.clienteId));
   if (obrigFiltro === 'pendentes') obrigacoes = obrigacoes.filter(o=>o.status!=='concluida');
   if (obrigFiltro === 'atrasadas') obrigacoes = obrigacoes.filter(o=>o.status!=='concluida' && o.venc && o.venc<today());
+  if (obrigFiltro === 'concluidas') obrigacoes = obrigacoes.filter(o=>o.status==='concluida');
+  {
+    const q = (obrigBuscaTxt||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    if (q) { const cl = DB.get('clientes'); obrigacoes = obrigacoes.filter(o => { const c = cl.find(x=>x.id===o.clienteId); return (String(o.titulo||'')+' '+(c?c.nome:'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q); }); }
+  }
+  obrigRenderResumo();
   obrigacoes.sort((a,b)=>(a.venc||'9999').localeCompare(b.venc||'9999'));
 
   const tbody = document.getElementById('obrigacoes-tbody');
@@ -7218,7 +7263,7 @@ function renderObrigacoes() {
     const pr = obrigProgresso(o);
     const et = obrigEtapas(o);
     return `
-    <tr style="${atrasada?'background:var(--red-l)':''};cursor:pointer" onclick="openObrigModal('${o.id}')">
+    <tr class="${atrasada?'ob-atr':''}" style="cursor:pointer" onclick="openObrigModal('${o.id}')">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="obrig-sel" value="${o.id}" ${obrigSel.has(o.id)?'checked':''} onchange="toggleSelObrig('${o.id}',this.checked)" style="width:15px;height:15px;accent-color:var(--accent)"></td>
       <td><strong>${String(o.titulo||'').replace(/</g,'&lt;')}</strong>${o.recorrente?' <span class="chip chip-purple" style="font-size:9px" title="Repete todo mês">🔁 Todo mês</span>':''}<div style="font-size:11px;color:var(--text3)">Competência ${o.competencia || mesParaComp(mesDaObrigacao(o)) || '—'}${et.length?` · etapas ${pr.done}/${pr.total}`:''}</div>${obrigEtapasHTML(o, true)}</td>
       <td>${cliente?`<span onclick="event.stopPropagation();openClienteModal('${cliente.id}')" style="color:var(--accent);cursor:pointer">${cliente.nome}</span>`:'—'}</td>
