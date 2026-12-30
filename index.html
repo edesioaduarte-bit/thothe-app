@@ -869,6 +869,25 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
 .ck-i { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:8px; cursor:pointer; font-size:13.5px; }
 .ck-i small { margin-left:auto; color:var(--text3); font-size:11.5px; white-space:nowrap; }
 .ck-i.sel, .ck-i:hover { background:var(--accent-l); color:var(--accent); }
+
+/* ── Agenda em quadro ── */
+.qd-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.qd-board { display:grid; grid-template-columns:repeat(5,minmax(220px,1fr)); gap:12px; align-items:start; overflow-x:auto; padding-bottom:8px; }
+.qd-col { background:var(--surface2b); border:1px solid var(--border); border-radius:12px; min-height:140px; display:flex; flex-direction:column; }
+.qd-col.over { border-color:var(--accent-m); background:var(--accent-l); }
+.qd-h { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; font-size:12.5px; font-weight:650; }
+.qd-h span { font-weight:600; font-size:11px; color:var(--text3); background:var(--surface); border:1px solid var(--border); border-radius:99px; padding:1px 8px; }
+.qd-col.red .qd-h { color:var(--red); }
+.qd-list { padding:0 8px 8px; display:flex; flex-direction:column; gap:8px; max-height:68vh; overflow-y:auto; }
+.qd-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px 11px; cursor:grab; box-shadow:var(--shadow-sm); }
+.qd-card:hover { border-color:var(--border2); }
+.qd-card.drag { opacity:.4; }
+.qd-card.late { box-shadow:inset 3px 0 0 var(--red); }
+.qd-t { font-size:13px; font-weight:500; line-height:1.35; }
+.qd-m { font-size:11.5px; color:var(--text3); margin-top:4px; display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; }
+.qd-a { display:flex; gap:6px; margin-top:8px; }
+.qd-vazio { font-size:12px; color:var(--text3); text-align:center; padding:18px 6px; }
+@media (max-width:900px) { .qd-board { grid-template-columns:repeat(5,80vw); } }
 </style>
 </head>
 <body>
@@ -1286,7 +1305,8 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
       <!-- ══════════ AGENDA ══════════ -->
       <div class="page" id="page-agenda">
         <div id="agenda-tabs" style="display:flex;gap:4px;background:var(--surface3);border-radius:99px;padding:3px;width:max-content;margin-bottom:14px">
-          <button class="btn btn-ghost btn-sm" id="agtab-agenda" onclick="agendaAba('agenda')" style="background:var(--surface)">📅 Agenda</button>
+          <button class="btn btn-ghost btn-sm" id="agtab-quadro" onclick="agendaAba('quadro')" style="background:var(--surface)">▦ Quadro</button>
+          <button class="btn btn-ghost btn-sm" id="agtab-agenda" onclick="agendaAba('agenda')">☰ Lista</button>
           <button class="btn btn-ghost btn-sm" id="agtab-pesquisar" onclick="agendaAba('pesquisar')">🔍 Pesquisar</button>
           <button class="btn btn-ghost btn-sm" onclick="abrirVincular()">🔗 Vincular a clientes</button>
         </div>
@@ -1300,7 +1320,8 @@ table.tbl tr:hover td { background: rgba(255,138,61,.09); }
           </div>
           <div id="pq-resultados"></div>
         </div>
-        <div id="agenda-main">
+        <div id="agenda-quadro"></div>
+        <div id="agenda-main" style="display:none">
         <div class="card hud" id="agenda-em-andamento-card" style="display:none;position:sticky;top:0;z-index:20;margin-bottom:14px;background:var(--surface);border-color:rgba(87,184,255,.5);box-shadow:0 0 0 1px rgba(87,184,255,.25)">
           <div class="card-header">
             <span class="card-title" style="color:var(--accent-m)">🔴 Em execução agora</span>
@@ -4033,11 +4054,22 @@ function hojeRender() {
   hojePessoal();
   hojeClima();
 }
+// Botão "usar minha localização": tenta de novo e explica o que fazer se o navegador/macOS estiver bloqueando
+async function climaPedirLocalizacao() {
+  CLIMA_GEO_P = null; CLIMA_GEO_TENTADO = false; CLIMA_GEO_ERRO = '';
+  try { localStorage.removeItem('gw_clima_loc'); localStorage.removeItem('gw_clima_cache'); } catch (e) {}
+  toast('📍 Pedindo sua localização… se o navegador perguntar, clique em Permitir');
+  await carregarClima(1);
+  if (CLIMA_GEO_ERRO === 'negada') alert('O navegador está bloqueando a localização deste site.\n\nChrome: clique no cadeado ao lado do endereço → Configurações do site → Localização → Permitir, e recarregue.\nMac: Ajustes do Sistema → Privacidade e Segurança → Serviços de Localização → ative para o Chrome.');
+  else if (CLIMA_GEO_ERRO) toast('Não consegui obter a localização (' + CLIMA_GEO_ERRO + '). Verifique os Serviços de Localização do Mac.');
+  try { hojeRender(); } catch (e) {}
+}
 async function hojeClima() {
   try { await carregarClima(); } catch (e) {}
   const el = document.getElementById('hj-clima'); if (!el) return;
   const t = document.getElementById('home-clima-temp'), ic = document.getElementById('home-clima-icone');
   if (t && t.textContent && t.textContent !== '—') el.textContent = '· ' + (ic ? ic.textContent + ' ' : '') + t.textContent + ' · ' + CLIMA_LOCAL;
+  if (CLIMA_GEO_ERRO || !localStorage.getItem('gw_clima_loc')) el.insertAdjacentHTML('afterend', ' <a onclick="climaPedirLocalizacao()" style="color:var(--accent);cursor:pointer;font-size:12px;margin-left:6px">📍 usar minha localização</a>');
 }
 async function hojePessoal() {
   const el = document.getElementById('hj-pessoal'); if (!el) return;
@@ -4082,6 +4114,57 @@ function cmdkTecla(e) {
   else if (e.key === 'Escape') cmdkFechar();
 }
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdkAbrir(); } });
+
+/* ══════════════ AGENDA EM QUADRO ══════════════ */
+function quadroISO(delta) { const d = new Date(); d.setDate(d.getDate() + delta); return mhISO(d); }
+function quadroRender() {
+  const root = document.getElementById('agenda-quadro'); if (!root) return;
+  const h = today(), amanha = quadroISO(1), lim = quadroISO(7);
+  const tipoOk = t => AGQ.tipo === 'todos' || (t.tipo || 'profissional') === AGQ.tipo;
+  const cliOk = o => !clienteFoco || o.clienteId === clienteFoco;
+  const tarefas = DB.get('tarefas').filter(t => tipoOk(t) && cliOk(t));
+  const pend = tarefas.filter(t => t.status !== 'concluida' && t.data);
+  const obs = AGQ.tipo === 'pessoal' ? [] : DB.get('obrigacoes').filter(o => o.status !== 'concluida' && o.venc && cliOk(o));
+  const itens = [];
+  pend.forEach(t => itens.push({ k: 't', id: t.id, titulo: t.titulo, data: t.data, hora: t.hora, cli: hojeNomeCliente(t.clienteId), urg: t.prioridade === 'urgente', pessoal: t.tipo === 'pessoal', clienteId: t.clienteId }));
+  obs.forEach(o => itens.push({ k: 'o', id: o.id, titulo: o.titulo, data: o.venc, cli: hojeNomeCliente(o.clienteId) }));
+  const col = (id, nome, lista, cls, aceita) => {
+    lista.sort((a, b) => (a.data + (a.hora || '99:99')).localeCompare(b.data + (b.hora || '99:99')));
+    return '<div class="qd-col ' + (cls || '') + '" data-col="' + id + '" ' + (aceita ? 'ondragover="quadroOver(event,this)" ondragleave="this.classList.remove(\'over\')" ondrop="quadroDrop(event,\'' + id + '\')"' : '') + '><div class="qd-h">' + nome + '<span>' + lista.length + '</span></div><div class="qd-list">' +
+      (lista.length ? lista.slice(0, 60).map(quadroCard).join('') : '<div class="qd-vazio">Nada aqui</div>') + '</div></div>';
+  };
+  const concl = tarefas.filter(t => t.status === 'concluida' && t.dataConclusao === h).map(t => ({ k: 't', id: t.id, titulo: t.titulo, data: t.data, cli: hojeNomeCliente(t.clienteId), feita: true }));
+  root.innerHTML =
+    '<div class="qd-bar"><div class="seg">' + [['todos', 'Tudo'], ['profissional', 'Profissional'], ['pessoal', 'Pessoal']].map(([v, n]) => '<button class="seg-b ' + (AGQ.tipo === v ? 'on' : '') + '" onclick="AGQ.tipo=\'' + v + '\';quadroRender()">' + n + '</button>').join('') + '</div>' +
+    '<div style="display:flex;gap:8px;align-items:center"><span style="font-size:11.5px;color:var(--text3)">Arraste um cartão para Hoje ou Amanhã para mudar a data, ou para Concluídas para finalizar</span><button class="btn btn-primary btn-sm" onclick="openTarefaModal()">+ Nova tarefa</button></div></div>' +
+    '<div class="qd-board">' +
+      col('vencidas', 'Vencidas', itens.filter(i => i.data < h), 'red', false) +
+      col('hoje', 'Hoje', itens.filter(i => i.data === h), '', true) +
+      col('amanha', 'Amanhã', itens.filter(i => i.data === amanha), '', true) +
+      col('semana', 'Próximos 7 dias', itens.filter(i => i.data > amanha && i.data <= lim), '', false) +
+      col('feitas', 'Concluídas hoje', concl, '', true) + '</div>';
+}
+function quadroCard(i) {
+  const h = today(), atras = !i.feita && i.data < h;
+  const dt = i.data && i.data !== h ? '<span>' + hojeDataBR(i.data) + '</span>' : '';
+  return '<div class="qd-card ' + (atras ? 'late' : '') + '" ' + (i.k === 't' && !i.feita ? 'draggable="true" ondragstart="quadroDrag(event,\'' + i.id + '\',this)" ondragend="this.classList.remove(\'drag\')"' : '') +
+    ' onclick="' + (i.k === 't' ? 'abrirDetalhesTarefa' : 'openObrigModal') + '(\'' + i.id + '\')">' +
+    '<div class="qd-t" style="' + (i.feita ? 'text-decoration:line-through;color:var(--text3)' : '') + '">' + propEsc(i.titulo || '') + '</div>' +
+    '<div class="qd-m">' + (i.k === 'o' ? '<span class="hj-tag">Obrigação</span>' : '') + (i.urg ? '<span class="hj-tag amber">urgente</span>' : '') + (i.pessoal ? '<span class="hj-tag">Pessoal</span>' : '') + (i.cli ? '<span>' + propEsc(i.cli) + '</span>' : '') + (i.hora ? '<span>' + i.hora + '</span>' : '') + dt + '</div>' +
+    (i.k === 't' && !i.feita ? '<div class="qd-a"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();toggleTarefa(\'' + i.id + '\')">✓ Concluir</button><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();iniciarTarefaComoTimer(\'' + (i.clienteId || '') + '\',\'' + String(i.titulo || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\',\'' + i.id + '\')">▶ Iniciar</button></div>' : '') + '</div>';
+}
+let QD_ARRASTANDO = null;
+function quadroDrag(ev, id, el) { QD_ARRASTANDO = id; el.classList.add('drag'); try { ev.dataTransfer.setData('text/plain', id); ev.dataTransfer.effectAllowed = 'move'; } catch (e) {} }
+function quadroOver(ev, el) { ev.preventDefault(); el.classList.add('over'); }
+function quadroDrop(ev, destino) {
+  ev.preventDefault(); document.querySelectorAll('.qd-col.over').forEach(c => c.classList.remove('over'));
+  const id = QD_ARRASTANDO; QD_ARRASTANDO = null; if (!id) return;
+  if (destino === 'feitas') { toggleTarefa(id); return; }
+  const tarefas = DB.get('tarefas'), t = tarefas.find(x => x.id === id); if (!t) return;
+  const nova = destino === 'hoje' ? today() : quadroISO(1);
+  if (t.data === nova) return;
+  t.data = nova; DB.set('tarefas', tarefas); toast('📅 Tarefa movida para ' + (destino === 'hoje' ? 'hoje' : 'amanhã')); renderAll();
+}
 
 function renderAll() {
   const active = document.querySelector('.page.active');
@@ -5127,6 +5210,7 @@ function renderAgendaFoco() {
 }
 
 function renderAgendaUnificada() {
+  if (AGQ.aba === 'quadro') quadroRender();
   try { renderEmailsAguardando(); } catch (e) {}
   popularFiltroClienteCalendario();
   renderCalendarioGrid();
@@ -5519,12 +5603,17 @@ function vincAplicar() {
    ══════════════════════════════════════════════════════ */
 let pqTipo = 'todos', pqTimer = null;
 function irParaPesquisa() { showPage('agenda'); agendaAba('pesquisar'); }
+let AGQ = { aba: 'quadro', tipo: 'todos' };
 function agendaAba(aba) {
-  const pq = aba === 'pesquisar';
-  document.getElementById('agenda-main').style.display = pq ? 'none' : '';
+  AGQ.aba = aba;
+  const pq = aba === 'pesquisar', qd = aba === 'quadro';
+  document.getElementById('agenda-quadro').style.display = qd ? '' : 'none';
+  document.getElementById('agenda-main').style.display = aba === 'agenda' ? '' : 'none';
   document.getElementById('agenda-pesquisa').style.display = pq ? '' : 'none';
-  document.getElementById('agtab-agenda').style.background = pq ? '' : 'var(--surface)';
+  document.getElementById('agtab-quadro').style.background = qd ? 'var(--surface)' : '';
+  document.getElementById('agtab-agenda').style.background = aba === 'agenda' ? 'var(--surface)' : '';
   document.getElementById('agtab-pesquisar').style.background = pq ? 'var(--surface)' : '';
+  if (qd) quadroRender();
   if (pq) { pesquisarTudo(); setTimeout(() => document.getElementById('pq-input').focus(), 50); }
 }
 function pqNorm(t) { return String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -9924,7 +10013,7 @@ function renderNoticias(itens, ts, offline) {
 let CLIMA_LAT = -23.5745, CLIMA_LON = -46.5825, CLIMA_LOCAL = 'Vila Prudente, São Paulo - SP';   // padrão (usado se a localização não for permitida)
 let CLIMA_GEO_TENTADO = false;
 // Usa a localização atual do aparelho (o navegador pede permissão). Guarda por 6h; se negar/falhar, mantém o local padrão.
-let CLIMA_GEO_P = null;
+let CLIMA_GEO_P = null, CLIMA_GEO_ERRO = '';
 function climaDefinirLocal() {
   if (CLIMA_GEO_P) return CLIMA_GEO_P;   // chamadas simultâneas esperam a mesma resposta de localização
   CLIMA_GEO_P = new Promise(resolve => {
@@ -9932,7 +10021,8 @@ function climaDefinirLocal() {
       const salvo = JSON.parse(localStorage.getItem('gw_clima_loc') || 'null');
       if (salvo && Date.now() - salvo.ts < 6 * 3600 * 1000) { CLIMA_LAT = salvo.lat; CLIMA_LON = salvo.lon; CLIMA_LOCAL = salvo.nome; return resolve(); }
     } catch (e) {}
-    if (CLIMA_GEO_TENTADO || !navigator.geolocation) return resolve();
+    if (!navigator.geolocation) { CLIMA_GEO_ERRO = 'indisponivel'; return resolve(); }
+    if (CLIMA_GEO_TENTADO) return resolve();
     CLIMA_GEO_TENTADO = true;
     navigator.geolocation.getCurrentPosition(async pos => {
       const lat = +pos.coords.latitude.toFixed(4), lon = +pos.coords.longitude.toFixed(4);
@@ -9944,7 +10034,7 @@ function climaDefinirLocal() {
       CLIMA_LAT = lat; CLIMA_LON = lon; CLIMA_LOCAL = nome;
       try { localStorage.setItem('gw_clima_loc', JSON.stringify({ ts: Date.now(), lat, lon, nome })); localStorage.removeItem('gw_clima_cache'); } catch (e) {}
       resolve();
-    }, () => resolve(), { enableHighAccuracy: false, timeout: 8000, maximumAge: 30 * 60 * 1000 });
+    }, err => { CLIMA_GEO_ERRO = err && err.code === 1 ? 'negada' : err && err.code === 3 ? 'demorou' : 'indisponivel'; resolve(); }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 30 * 60 * 1000 });
   });
   return CLIMA_GEO_P;
 }
